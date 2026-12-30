@@ -8,7 +8,8 @@ DspAtoms is a library of reusable audio algorithms. The shared guidelines are in
 
 - `inc/DspAtoms/`: public headers. Include them as `"DspAtoms/<path>.h"`.
 - `src/`: implementations and private headers.
-- `test/`: behavioral tests. Fixtures go in `test/res/`.
+- `test/`: behavioral tests. Fixtures go in `test/res/`. `scripts/generate_references.py` writes the CSV files there.
+- `scripts/`: Python models, measurements, and their tests. Circuits for ngspice go in `scripts/circuits/`.
 - `docs/`: what each atom does, with its references.
 
 ## Rules
@@ -18,4 +19,5 @@ DspAtoms is a library of reusable audio algorithms. The shared guidelines are in
 - Everything is in the namespace `NDspAtoms`.
 - Instantiate every atom for `float` and `double`.
 - Tests are the only code that can use GoogleTest.
+- Compare atoms that model a circuit with an ngspice simulation. Give the source of device parameters, and do not copy model files that cannot be shared.
 - Document each new atom in `docs/`.

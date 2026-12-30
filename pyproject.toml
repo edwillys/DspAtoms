@@ -1,0 +1,13 @@
+[project]
+name = "dsp-atoms"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+# The formatters and linters, and their settings, are in deps/DspGuidelines.
+scripts = ["matplotlib>=3.10", "numpy>=2.1", "pytest>=8.4", "scipy>=1.15"]
+
+[tool.pytest.ini_options]
+testpaths = ["scripts/test"]
+pythonpath = ["scripts"]

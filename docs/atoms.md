@@ -58,13 +58,15 @@ The anti-aliasing averages the curve between two samples with its antiderivative
 
 ## Diode
 
-`CAtomDiode` solves this circuit for each sample: the input feeds a resistor, and one diode per polarity connects its other end to ground. The output is the voltage of the diodes.
+`CAtomDiode` models this circuit: the input feeds a resistor, and one diode per polarity connects its other end to ground. The output is the voltage of the diodes.
 
 - Samples are volts. A higher resistance clips earlier. Zero leaves only the resistance of the diode itself.
 - The diode model has a saturation current, an emission coefficient, and a series resistance, at 20 °C. `DIODE_1N4148` is the default.
 - Normalization scales the output so that an input of 1 gives 1.
 - New settings ramp in 20 ms by default. The resistance ramps on a logarithmic scale.
-- The exact solution uses the Wright omega function, computed as in [Lawrence, Corless, and Jeffrey](https://doi.org/10.1145/2168773.2168779).
+- That series resistance counts as part of the resistor, so the output does not include the voltage across it.
+- The formula uses only the conducting diode and leaves out the small current through the other one. This matters only for quiet signals at high resistance: they are 0.1 dB too loud at 100 kΩ, 0.7 dB at 1 MΩ, and 3.4 dB at 10 MΩ. `scripts/diode.py` compares it with a SPICE simulation.
+- The solution uses the Wright omega function, computed as in [Lawrence, Corless, and Jeffrey](https://doi.org/10.1145/2168773.2168779).
 
 ## Resampler
 

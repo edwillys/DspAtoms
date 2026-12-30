@@ -160,11 +160,127 @@
                 "pip",
                 "install",
                 "--group",
-                "deps/DspGuidelines/pyproject.toml:cpp"
+                "deps/DspGuidelines/pyproject.toml:dev",
+                "--group",
+                "scripts"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
             },
+            "problemMatcher": []
+        },
+        {
+            "label": "Sort Python Imports",
+            "type": "process",
+            "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+            "args": [
+                "-m",
+                "isort",
+                "--settings-file",
+                "deps/DspGuidelines/pyproject.toml",
+                "scripts"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Format Python with Black",
+            "type": "process",
+            "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+            "args": [
+                "-m",
+                "black",
+                "--config",
+                "deps/DspGuidelines/pyproject.toml",
+                "scripts"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Format Python",
+            "dependsOn": [
+                "Sort Python Imports",
+                "Format Python with Black"
+            ],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "label": "Check Python Formatting",
+            "type": "process",
+            "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+            "args": [
+                "-m",
+                "black",
+                "--config",
+                "deps/DspGuidelines/pyproject.toml",
+                "--check",
+                "scripts"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Check Python Imports",
+            "type": "process",
+            "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+            "args": [
+                "-m",
+                "isort",
+                "--settings-file",
+                "deps/DspGuidelines/pyproject.toml",
+                "--check",
+                "scripts"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Lint Python",
+            "type": "process",
+            "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+            "args": [
+                "-m",
+                "flake8",
+                "--config",
+                "deps/DspGuidelines/.flake8",
+                "scripts"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Test Scripts",
+            "type": "process",
+            "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+            "args": [
+                "-m",
+                "pytest"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Check Python Quality",
+            "dependsOn": [
+                "Check Python Formatting",
+                "Check Python Imports",
+                "Lint Python",
+                "Test Scripts"
+            ],
             "problemMatcher": []
         }
     ]

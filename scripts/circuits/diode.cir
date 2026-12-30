@@ -1,0 +1,15 @@
+Diode clipper of CAtomDiode
+* The values of DIODE_1N4148 in AtomDiode.h. As in the atom, the series resistance of the diode is
+* part of the resistor, so the output is the voltage of the diodes without it.
+.param resistance=1e5
+.param series_resistance=0.6458
+.model diode D(IS=4.352n N=1.906)
+
+V1 in 0 0
+R1 in out {resistance + series_resistance}
+D1 out 0 diode
+D2 0 out diode
+
+.options temp=20 tnom=20 reltol=1e-7 vntol=1e-10 abstol=1e-16 gmin=1e-16
+.dc V1 0 1.5 0.05
+.end

@@ -1,5 +1,7 @@
 #include "DspAtoms/Resampler.h"
 
+#include "ReferenceFile.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -7,8 +9,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <gtest/gtest.h>
+#include <limits>
 #include <numbers>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace {
@@ -95,6 +99,24 @@ TYPED_TEST(Resampler, KeepsThePassbandFlatAndFreeOfImages) {
             EXPECT_NEAR(tone.mGainDb, 0.0, RIPPLE_DB) << ratio.mUp << '/' << ratio.mDown;
             EXPECT_LT(tone.mResidueDb, IMAGE_DB) << ratio.mUp << '/' << ratio.mDown;
         }
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
+TYPED_TEST(Resampler, MatchesTheReferenceForASquareWave) {
+    // The file has nine decimals.
+    constexpr auto TOLERANCE = 1e-9 + 20.0 * std::numeric_limits<TypeParam>::epsilon();
+    const auto signals = readReferenceFile("Resampler.csv");
+    const auto& square = signals.at("input");
+    const std::vector<TypeParam> input(square.begin(), square.end());
+    for (const auto ratio : {sResamplingRatio{2, 1}, {2, 3}, {4, 3}}) {
+        const auto label = std::to_string(ratio.mUp) + '/' + std::to_string(ratio.mDown);
+        const auto& expected = signals.at(label);
+        NDspAtoms::CResampler<TypeParam> resampler{ratio};
+        const auto output = resample<TypeParam>(resampler, input);
+        ASSERT_EQ(output.size(), expected.size()) << label;
+        for (std::size_t sample = 0; sample < output.size(); ++sample)
+            ASSERT_NEAR(output[sample], expected[sample], TOLERANCE) << label << ' ' << sample;
+    }
 }
 
 TYPED_TEST(Resampler, RemovesWhatTheLowerRateCannotHold) {

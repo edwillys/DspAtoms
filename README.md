@@ -55,9 +55,23 @@ cmake --build build/Release --target DspAtomsTests
 ctest --test-dir build/Release --output-on-failure
 ```
 
-VS Code has the tasks **Run Tests**, **Format C++**, and **Check C++ Quality**. They use Clang and a Python 3.12 environment in `.venv`. After you create it, run the task **Install Python Tools**.
+VS Code has the tasks **Run Tests**, **Format C++**, **Check C++ Quality**, **Format Python**, and **Check Python Quality**. They use Clang and a Python 3.12 environment in `.venv`. After you create it, run the task **Install Python Tools**.
 
 CI builds and tests with MSVC on Windows, Clang on Linux, and Apple Clang on macOS.
+
+## Python scripts
+
+They check the algorithms independently of the C++ code. Run them in the environment from above.
+
+Circuits are simulated with [ngspice](https://ngspice.sourceforge.io) from the files in `scripts/circuits`. Only the scripts for circuits need it, not the C++ tests. Put it on the path, or set `NGSPICE` to its command (`ngspice_con.exe` on Windows).
+
+| Script | Purpose |
+| --- | --- |
+| `scripts/diode.py` | Plots the diode clipper and its difference from the simulated circuit |
+| `scripts/resampler.py` | Plots the resampler filters |
+| `scripts/measure.py` | Writes a sine sweep and plots the frequency response from its recording |
+| `scripts/spice.py` | Runs a circuit file for several values of a parameter |
+| `scripts/generate_references.py` | Writes the reference signals in `test/res` for the C++ tests |
 
 ## Dependencies
 

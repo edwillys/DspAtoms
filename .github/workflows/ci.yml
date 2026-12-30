@@ -16,18 +16,40 @@ env:
   BUILD: build/Release
 
 jobs:
-  quality:
+  python:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           submodules: true
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - &python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+      - name: Install the tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends ngspice
+          python -m pip install --upgrade pip
+          python -m pip install --group deps/DspGuidelines/pyproject.toml:dev --group scripts
+      - name: Check formatting
+        run: python -m black --config deps/DspGuidelines/pyproject.toml --check scripts
+      - name: Check import order
+        run: python -m isort --settings-file deps/DspGuidelines/pyproject.toml --check scripts
+      - name: Lint
+        run: python -m flake8 --config deps/DspGuidelines/.flake8 scripts
+      - name: Run tests
+        run: python -m pytest
+
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *python
       - name: Install the tools
         run: |
           sudo apt-get update -q

@@ -1,5 +1,7 @@
 #include "DspAtoms/AtomDiode.h"
 
+#include "ReferenceFile.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -8,6 +10,7 @@
 #include <gtest/gtest.h>
 #include <limits>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace {
@@ -57,6 +60,29 @@ TYPED_TEST(AtomDiode, SolvesTheCircuit) {
             const auto input = static_cast<TypeParam>(inputFor(expected, resistance));
             EXPECT_NEAR(this->clip(diode, input), expected, tolerance) << resistance;
             EXPECT_NEAR(this->clip(diode, -input), -expected, tolerance) << resistance;
+        }
+    }
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
+TYPED_TEST(AtomDiode, StaysNearTheCircuitWithBothDiodes) {
+    constexpr auto MODEL = NDspAtoms::DIODE_1N4148;
+    constexpr double TOLERANCE = 5e-6; // The accuracy of the simulation.
+    auto signals = readReferenceFile("Diode.csv");
+    const auto inputs = signals.extract("input").mapped();
+    ASSERT_FALSE(signals.empty());
+    for (const auto& [label, expected] : signals) {
+        const auto resistance = std::stod(label); // Ignores the unit.
+        // The atom leaves out the current of the other diode, which is at most this one.
+        const auto leakageVolt =
+            MODEL.mSaturationCurrentA * (resistance + MODEL.mSeriesResistanceOhm);
+        auto diode = this->makeDiode({static_cast<TypeParam>(resistance), false});
+        ASSERT_EQ(expected.size(), inputs.size());
+        for (std::size_t sample = 0; sample < inputs.size(); ++sample) {
+            const auto output = this->clip(diode, static_cast<TypeParam>(inputs[sample]));
+            const auto excess = output - expected[sample];
+            EXPECT_GE(excess, -TOLERANCE) << label << ", " << inputs[sample] << " V";
+            EXPECT_LE(excess, leakageVolt + TOLERANCE) << label << ", " << inputs[sample] << " V";
         }
     }
 }

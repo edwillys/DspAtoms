@@ -47,6 +47,7 @@ set(test_sources
     test/LatestValueTests.cpp
     test/MidSideTests.cpp
     test/PartitionedConvolverTests.cpp
+    test/ReferenceFile.cpp
     test/ResamplerTests.cpp
     test/RingBufferTests.cpp
     test/SpectralDynamicsTests.cpp)
@@ -65,6 +66,8 @@ if(DSPATOMS_BUILD_TESTS)
 
     add_executable(DspAtomsTests ${test_sources})
     target_link_libraries(DspAtomsTests PRIVATE DspAtoms::DspAtoms GTest::gtest_main)
+    target_compile_definitions(DspAtomsTests PRIVATE
+        DSPATOMS_TEST_RESOURCES="${CMAKE_CURRENT_SOURCE_DIR}/test/res")
     gtest_discover_tests(DspAtomsTests
         DISCOVERY_MODE POST_BUILD
         PROPERTIES LABELS dspatoms)
