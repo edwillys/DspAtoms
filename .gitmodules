@@ -1,0 +1,9 @@
+[submodule "deps/pffft"]
+	path = deps/pffft
+	url = https://github.com/marton78/pffft.git
+[submodule "deps/googletest"]
+	path = deps/googletest
+	url = https://github.com/google/googletest.git
+[submodule "deps/DspGuidelines"]
+	path = deps/DspGuidelines
+	url = https://github.com/edwillys/DspGuidelines.git

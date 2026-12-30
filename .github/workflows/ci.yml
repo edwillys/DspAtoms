@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUILD: build/Release
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends clang clang-tidy ninja-build
+          python -m pip install --upgrade pip
+          python -m pip install --group deps/DspGuidelines/pyproject.toml:cpp
+      - name: Check formatting and file length
+        run: python deps/DspGuidelines/scripts/format_cpp.py --check inc src test
+      - name: Configure
+        run: >-
+          cmake -S . -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+      - name: Analyze C++
+        # -k 0 reports the findings of every file instead of stopping at the first failure.
+        run: cmake --build "$BUILD" --parallel "$(nproc)" --target check-analysis -- -k 0
+
+  test:
+    name: test (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            runner: windows-2025
+            options: -A x64
+          - platform: linux
+            runner: ubuntu-24.04
+            options: -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          - platform: macos
+            runner: macos-26
+            options: ""
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - *checkout
+      - name: Configure
+        run: cmake -S . -B "$BUILD" -DCMAKE_BUILD_TYPE=Release ${{ matrix.options }}
+      - name: Build the tests
+        run: cmake --build "$BUILD" --config Release --parallel 4 --target DspAtomsTests
+      - name: Run the tests
+        run: ctest --test-dir "$BUILD" -C Release --output-on-failure --no-tests=error --parallel 4

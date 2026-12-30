@@ -1,0 +1,21 @@
+{
+    "C_Cpp.clang_format_style": "file:${workspaceFolder}/deps/DspGuidelines/cpp/.clang-format",
+    "C_Cpp.codeAnalysis.clangTidy.args": [
+        "--config-file=${workspaceFolder}/deps/DspGuidelines/cpp/.clang-tidy"
+    ],
+    "[cpp]": {
+        "editor.defaultFormatter": "ms-vscode.cpptools"
+    },
+    "cmake.buildDirectory": "${workspaceFolder}/build/${buildType}",
+    "cmake.generator": "Ninja",
+    "chat.useAgentsMdFile": true,
+    "chat.includeApplyingInstructions": true,
+    "chat.includeReferencedInstructions": true,
+    "chat.instructionsFilesLocations": {
+        "deps/DspGuidelines/instructions/shared": true
+    },
+    "chat.useAgentSkills": true,
+    "chat.agentSkillsLocations": {
+        "deps/DspGuidelines/skills": true
+    }
+}

@@ -1,0 +1,11 @@
+/build/
+/out/
+/cmake-build-*/
+.venv/
+__pycache__/
+*.py[cod]
+.cache/
+.vs/
+.idea/
+.DS_Store
+Thumbs.db

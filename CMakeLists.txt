@@ -1,0 +1,77 @@
+cmake_minimum_required(VERSION 3.22)
+project(DspAtoms VERSION 0.1.0 LANGUAGES C CXX)
+
+option(DSPATOMS_BUILD_TESTS "Build the DspAtoms tests" ${PROJECT_IS_TOP_LEVEL})
+
+# A project that already provides PFFFT keeps its own version.
+if(NOT TARGET PFFFT::PFFFT)
+    add_subdirectory(deps/pffft EXCLUDE_FROM_ALL)
+endif()
+
+set(library_sources
+    src/AtomCharacter.cpp
+    src/Crossfade.cpp
+    src/DspAtom.cpp
+    src/DynamicEq.cpp
+    src/Fft.cpp
+    src/FractionalDelay.cpp
+    src/MidSide.cpp
+    src/Oversampler.cpp
+    src/PartitionedConvolver.cpp
+    src/SpectralDynamics.cpp
+    src/Utils.cpp
+    src/filter/AtomAnalogPhaseEq.cpp
+    src/filter/AtomEq.cpp
+    src/filter/AtomLinearPhaseEq.cpp
+    src/filter/EqSlope.cpp
+    src/filter/LinearPhaseKernel.cpp
+    src/filter/LinearPhaseKernelExchange.cpp
+    src/filter/MatchedBiquad.cpp
+    src/filter/PowerFit.cpp
+    src/filter/SlopeDesign.cpp
+    src/filter/StateVariable.cpp)
+set(test_sources
+    test/AtomAnalogPhaseEqTests.cpp
+    test/AtomCharacterTests.cpp
+    test/AtomEqTests.cpp
+    test/AtomLinearPhaseEqTests.cpp
+    test/DynamicEqTests.cpp
+    test/EqSlopeTests.cpp
+    test/FftTests.cpp
+    test/FractionalDelayTests.cpp
+    test/LatestValueTests.cpp
+    test/MidSideTests.cpp
+    test/PartitionedConvolverTests.cpp
+    test/RingBufferTests.cpp
+    test/SpectralDynamicsTests.cpp)
+
+add_library(DspAtoms STATIC ${library_sources})
+add_library(DspAtoms::DspAtoms ALIAS DspAtoms)
+set_target_properties(DspAtoms PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(DspAtoms PUBLIC inc)
+target_compile_features(DspAtoms PUBLIC cxx_std_20)
+target_link_libraries(DspAtoms PUBLIC PFFFT::PFFFT)
+
+if(DSPATOMS_BUILD_TESTS)
+    include(cmake/ProvideGoogleTest.cmake)
+    include(GoogleTest)
+    enable_testing()
+
+    add_executable(DspAtomsTests ${test_sources})
+    target_link_libraries(DspAtomsTests PRIVATE DspAtoms::DspAtoms GTest::gtest_main)
+    gtest_discover_tests(DspAtomsTests
+        DISCOVERY_MODE POST_BUILD
+        PROPERTIES LABELS dspatoms)
+endif()
+
+# Only needed to work on the library, so projects that use it do not need the guidelines.
+set(analysis_module deps/DspGuidelines/cpp/ClangTidyChecks.cmake)
+if(PROJECT_IS_TOP_LEVEL AND DSPATOMS_BUILD_TESTS AND EXISTS "${PROJECT_SOURCE_DIR}/${analysis_module}")
+    include(${analysis_module})
+    list(TRANSFORM library_sources PREPEND "${PROJECT_SOURCE_DIR}/")
+    list(TRANSFORM test_sources PREPEND "${PROJECT_SOURCE_DIR}/")
+    add_clang_tidy_target(check-analysis
+        HEADER_FILTER "[/\\\\](inc[/\\\\]DspAtoms|src|test)[/\\\\]([^/\\\\]+[/\\\\])?[^/\\\\]+\\.h$"
+        SOURCES ${library_sources} ${test_sources}
+        ENFORCED ${library_sources})
+endif()

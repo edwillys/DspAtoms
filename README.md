@@ -1,0 +1,73 @@
+# DspAtoms
+
+[![CI](https://github.com/edwillys/DspAtoms/actions/workflows/ci.yml/badge.svg)](https://github.com/edwillys/DspAtoms/actions/workflows/ci.yml)
+
+Reusable real-time audio algorithms in C++20: equalizers, dynamics, saturation, and the building blocks behind them. It has no GUI, plugin, or framework code.
+
+DspAtoms is the successor of [dsp_atoms](https://github.com/edwillys/dsp_atoms).
+
+## Atoms
+
+| Atom | Purpose |
+| --- | --- |
+| `CAtomEq` | Multiband EQ without latency |
+| `CAtomAnalogPhaseEq` | The same bands with nearly analog phase |
+| `CAtomLinearPhaseEq` | The same bands with linear phase, also with spectral dynamics |
+| `CAtomCharacter` | Saturation with anti-aliasing |
+
+- [Atoms and building blocks](docs/atoms.md): the interface, dynamics, saturation, FFT, convolution, oversampling, and more.
+- [Filters](docs/filters.md): EQ filter types, parameters, and design references.
+
+## Use it in a project
+
+```sh
+git submodule add https://github.com/edwillys/DspAtoms.git deps/DspAtoms
+git -C deps/DspAtoms submodule update --init -- deps/pffft
+```
+
+```cmake
+add_subdirectory(deps/DspAtoms EXCLUDE_FROM_ALL)
+target_link_libraries(my_target PRIVATE DspAtoms::DspAtoms)
+```
+
+```cpp
+#include "DspAtoms/filter/AtomEq.h"
+
+NDspAtoms::CAtomEq<double> eq(1); // One band
+eq.prepare(48000.0);
+eq.setBand(0, {.mFrequencyHz = 1000.0, .mGainDb = 6.0, .mUsed = true});
+eq.process(channels, sampleCount); // In the audio callback
+```
+
+- Your project's tests can use the same GoogleTest: initialize `deps/googletest` and include `deps/DspAtoms/cmake/ProvideGoogleTest.cmake`.
+- `-DDSPATOMS_BUILD_TESTS=ON` also builds the tests of DspAtoms inside your project.
+- If your project already has a `PFFFT::PFFFT` or `GTest::gtest_main` target, DspAtoms uses that.
+
+## Build and test
+
+Needs CMake 3.22 or later, Ninja, and a C99/C++20 compiler.
+
+```sh
+git submodule update --init
+cmake -S . -B build/Release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build build/Release --target DspAtomsTests
+ctest --test-dir build/Release --output-on-failure
+```
+
+VS Code has the tasks **Run Tests**, **Format C++**, and **Check C++ Quality**. They use Clang and a Python 3.12 environment in `.venv`. After you create it, run the task **Install Python Tools**.
+
+CI builds and tests with MSVC on Windows, Clang on Linux, and Apple Clang on macOS.
+
+## Dependencies
+
+| Submodule | Purpose | Needed by |
+| --- | --- | --- |
+| [pffft](https://github.com/marton78/pffft) | FFT | the library |
+| [GoogleTest](https://github.com/google/googletest) | Tests | the tests only |
+| [DspGuidelines](https://github.com/edwillys/DspGuidelines) | Coding rules, Clang settings, scripts | development only |
+
+The settings for clang-format and clang-tidy, and the version of clang-format, come from DspGuidelines. Change them there.
+
+## License
+
+[MIT](LICENSE). pffft has its own permissive license.
