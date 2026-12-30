@@ -20,7 +20,6 @@ std::vector<double> makeTone(double delaySamples) {
 }
 } // namespace
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(FractionalDelay, DelaysATonePreciselyByWholeAndFractionalSamples) {
     constexpr double TOLERANCE = 0.0015;
     for (const auto delaySamples : {2.0, 4.25, 5.5, 60.9}) {
@@ -33,7 +32,6 @@ TEST(FractionalDelay, DelaysATonePreciselyByWholeAndFractionalSamples) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(FractionalDelay, MovesToANewDelayWithoutAStep) {
     constexpr double FIRST_DELAY = 4, SECOND_DELAY = 5, MAXIMUM_STEP = 0.65, TOLERANCE = 0.0015;
     NDspAtoms::CFractionalDelay<double> delay;

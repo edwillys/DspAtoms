@@ -59,7 +59,6 @@ TEST(DynamicEq, NarrowBandDetectorRejectsTonesOutsideItsBand) {
     EXPECT_LT(measure(OFF_BAND_HZ), centreLevel - MIN_REJECTION_DB);
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(DynamicEq, PositiveRangeBoostsAboveTheThreshold) {
     constexpr double THRESHOLD_DB = -24.0;
     constexpr double RANGE_DB = 6.0;
@@ -132,7 +131,6 @@ TEST(DynamicEq, DetectorReadsTheSinePeakLevel) {
     EXPECT_NEAR(detector.gainDb(), THRESHOLD_DB - PEAK_DB, GAIN_TOLERANCE_DB);
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(DynamicEq, ReleaseTimeDoesNotDependOnTheLevelAboveTheThreshold) {
     constexpr double SAMPLE_RATE_HZ = 48000.0;
     constexpr double TEST_FREQUENCY_HZ = 1000.0;
@@ -162,7 +160,6 @@ TEST(DynamicEq, ReleaseTimeDoesNotDependOnTheLevelAboveTheThreshold) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(DynamicEq, TrackedThresholdHoldsBelowTheRecentPeakAndFadesSlowly) {
     constexpr double SAMPLE_RATE_HZ = 48000.0;
     constexpr double TEST_FREQUENCY_HZ = 1000.0;

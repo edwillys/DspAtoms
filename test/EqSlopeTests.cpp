@@ -84,7 +84,6 @@ tComplex analogShelf(tComplex s, double order, double gainDb) {
     return result;
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(EqSlope, WholeOrderHighCutsKeepTheAnalogStopbandUpToNyquist) {
     constexpr double CENTRE_HZ = 9000, NYQUIST_HZ = SAMPLE_RATE_HZ / 2;
     // The biquad fit bends slightly between the cutoff and Nyquist.
@@ -100,7 +99,6 @@ TEST(EqSlope, WholeOrderHighCutsKeepTheAnalogStopbandUpToNyquist) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(EqSlope, WholeOrderLowCutsKeepTheAnalogResponse) {
     constexpr double CENTRE_HZ = 4000;
     constexpr double RESPONSE_TOLERANCE_DB = 0.2;
@@ -115,7 +113,6 @@ TEST(EqSlope, WholeOrderLowCutsKeepTheAnalogResponse) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(EqSlope, InBetweenCutsKeepTheCutoffAtMinusThreeDecibels) {
     const auto cutoffDb = -toDb(std::numbers::sqrt2);
     for (const auto shape : {eBandShape::LOW_CUT, eBandShape::HIGH_CUT})
@@ -126,7 +123,6 @@ TEST(EqSlope, InBetweenCutsKeepTheCutoffAtMinusThreeDecibels) {
         }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(EqSlope, NotchKeepsItsAnalogWidthAtHighFrequencies) {
     constexpr double CENTRE_HZ = 6400, SLOPE_DB = 12, QUALITY = 6.75, TOLERANCE_DB = 0.05;
     for (const auto ratio : {0.5, 0.9, 0.95, 1.05, 1.1, 1.5}) {
@@ -174,7 +170,6 @@ TEST(EqSlope, GentleCutsFallEvenlyOverSeveralOctaves) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(EqSlope, ShelvesShareTheGainBetweenButterworthPoles) {
     constexpr double GAIN_DB = 9;
     for (const auto slopeDb : {6.0, 9.0, 12.0, 15.0, 24.0, 40.0}) {
@@ -195,7 +190,6 @@ TEST(EqSlope, ShelvesShareTheGainBetweenButterworthPoles) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(EqSlope, BellsTransformTheShelfToABandAroundTheCentre) {
     constexpr double GAIN_DB = 12, QUALITY = 1.5;
     constexpr double BELL_POLE_DB = 2 * DB_PER_POLE;
@@ -219,7 +213,6 @@ TEST(EqSlope, BellsTransformTheShelfToABandAroundTheCentre) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(EqSlope, GentleBandPassKeepsUnityGainAtTheCentreAndEvenSkirts) {
     constexpr double SLOPE_DB = 6, SKIRT_TOLERANCE_DB = 1;
     const auto band = makeBand(eBandShape::BAND_PASS, 1000, SLOPE_DB);
@@ -229,7 +222,6 @@ TEST(EqSlope, GentleBandPassKeepsUnityGainAtTheCentreAndEvenSkirts) {
     EXPECT_NEAR(responseDb(band, 2000) - responseDb(band, 8000), SLOPE_DB, SKIRT_TOLERANCE_DB);
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(EqSlope, AllPassUsesOneRealPoleForAnOddPoleCount) {
     constexpr double TOLERANCE = 0.001, TEST_RATIO = 0.7;
     const tComplex s{0, TEST_RATIO};
@@ -249,7 +241,6 @@ TEST(EqSlope, AllPassUsesOneRealPoleForAnOddPoleCount) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(EqSlope, GainShapesAreContinuousAroundZeroGainAndWholeSlopes) {
     constexpr double SMALL_GAIN_DB = 0.00001, SLOPE_STEP_DB = 0.001, GAIN_DB = 6;
     constexpr double MAX_STEP = 0.002;
@@ -287,7 +278,6 @@ TEST(EqSlope, SteepTiltKeepsItsTransitionNearNyquist) {
         EXPECT_NEAR(toDb(atom.getMagnitude(frequencyHz)), gainDb, TOLERANCE_DB) << frequencyHz;
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(EqSlope, BrickwallKeepsAFlatPassbandAndADeepStopband) {
     constexpr double PASSBAND_RIPPLE_DB = 0.026, STOPBAND_DB = -89.9;
     for (const auto centreHz : {100.0, 1000.0, 9000.0}) {
@@ -304,7 +294,6 @@ TEST(EqSlope, BrickwallKeepsAFlatPassbandAndADeepStopband) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(EqSlope, OnlyCutsHaveABrickwall) {
     constexpr double PROBE_HZ = 1300, CENTRE_HZ = 1000, GAIN_DB = 6;
     for (const auto shape : {eBandShape::BELL, eBandShape::LOW_SHELF, eBandShape::NOTCH}) {
@@ -333,7 +322,7 @@ double largestExcessDb(tAtom& atom, const tBand& band, double sampleRateHz) {
     return largest;
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Loops over all combinations.
 TEST(EqSlope, ExtremeSettingsStayFiniteAndNearTheRequestedGain) {
     constexpr std::array SHAPES{
         eBandShape::BELL,    eBandShape::LOW_SHELF, eBandShape::HIGH_SHELF, eBandShape::TILT_SHELF,

@@ -89,7 +89,6 @@ using tScalars = testing::Types<float, double>;
 TYPED_TEST_SUITE(Resampler, tScalars);
 } // namespace
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TYPED_TEST(Resampler, KeepsThePassbandFlatAndFreeOfImages) {
     constexpr double RIPPLE_DB = 0.001, IMAGE_DB = -100.0;
     for (const auto ratio : RATIOS)
@@ -101,7 +100,6 @@ TYPED_TEST(Resampler, KeepsThePassbandFlatAndFreeOfImages) {
         }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TYPED_TEST(Resampler, MatchesTheReferenceForASquareWave) {
     // The file has nine decimals.
     constexpr auto TOLERANCE = 1e-9 + 20.0 * std::numeric_limits<TypeParam>::epsilon();
@@ -138,7 +136,6 @@ TYPED_TEST(Resampler, RemovesWhatTheLowerRateCannotHold) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TYPED_TEST(Resampler, DelaysByTheReportedLatency) {
     constexpr std::size_t IMPULSE_LATENCIES = 4;
     for (const auto ratio : RATIOS) {
@@ -155,7 +152,6 @@ TYPED_TEST(Resampler, DelaysByTheReportedLatency) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TYPED_TEST(Resampler, BlockLengthsDoNotChangeTheOutput) {
     constexpr std::array<std::size_t, 6> BLOCKS{1, 7, 64, 65, 2, 200};
     const auto input = makeTone<TypeParam>(3000, 0.0317);

@@ -62,7 +62,6 @@ std::vector<double> toneGainsDb(const NDspAtoms::sSpectralEqSettings<double>& se
 }
 } // namespace
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(SpectralDynamics, DensityNarrowsTheAreaAroundATriggeringTone) {
     constexpr double TONE_LEVEL_DB = -10.0;
     constexpr double TOUCHED_DB = -1.0;
@@ -93,7 +92,6 @@ TEST(SpectralDynamics, GainFollowsTheBandShapeAwayFromItsCentre) {
     EXPECT_LT(gains[HALF_OCTAVE_BIN], MAX_OFF_CENTRE_CUT_DB);
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(SpectralDynamics, TiltFavoursHighFrequenciesAroundTheBandCentre) {
     constexpr double TONE_LEVEL_DB = -35.0;
     constexpr double TILT_DB_PER_OCTAVE = 3.0;

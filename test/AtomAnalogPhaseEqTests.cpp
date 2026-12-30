@@ -66,7 +66,6 @@ TEST(AtomAnalogPhaseEq, RepeatedSettingsRemainCorrectAfterResetAndSampleRateChan
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(AtomAnalogPhaseEq, FollowsTheAnalogMagnitudeAndPhaseNearNyquist) {
     constexpr double SAMPLE_RATE_HZ = 48000.0;
     constexpr double CUTOFF_HZ = 12000.0;

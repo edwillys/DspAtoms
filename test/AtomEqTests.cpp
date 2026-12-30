@@ -213,7 +213,6 @@ TEST(AtomEq, SteepAllPassUsesButterworthSectionsAndQuality) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TEST(AtomEq, RoundedCutSlopeMatchesItsLandmark) {
     constexpr double CENTRE_HZ = 1000;
     constexpr double TEST_HZ = 800;

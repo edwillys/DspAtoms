@@ -51,7 +51,6 @@ double inputFor(double output, double resistanceOhm) {
 }
 } // namespace
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TYPED_TEST(AtomDiode, SolvesTheCircuit) {
     const auto tolerance = 40.0 * std::numeric_limits<TypeParam>::epsilon();
     for (const auto resistance : {0.0, 1.0, 1e3, 1e5, 1e7}) {
@@ -64,7 +63,6 @@ TYPED_TEST(AtomDiode, SolvesTheCircuit) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TYPED_TEST(AtomDiode, StaysNearTheCircuitWithBothDiodes) {
     constexpr auto MODEL = NDspAtoms::DIODE_1N4148;
     constexpr double TOLERANCE = 5e-6; // The accuracy of the simulation.
@@ -87,7 +85,6 @@ TYPED_TEST(AtomDiode, StaysNearTheCircuitWithBothDiodes) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TYPED_TEST(AtomDiode, StaysFiniteAndOrderedAtEveryLevel) {
     for (const auto resistance : {0.0, 1e7}) {
         auto diode = this->makeDiode({static_cast<TypeParam>(resistance), false});
@@ -111,7 +108,6 @@ TYPED_TEST(AtomDiode, NormalizationKeepsFullScale) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Assert macros add hidden branches.
 TYPED_TEST(AtomDiode, RampLastsAsLongAsSetAndEndsExactly) {
     constexpr std::size_t RAMP_SAMPLES = 960; // 10 ms at 96 kHz.
     constexpr auto INPUT = TypeParam{0.5}, SAMPLE_RATE = TypeParam{96000};
