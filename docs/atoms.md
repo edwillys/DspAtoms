@@ -21,8 +21,11 @@ Every atom implements `CDspAtom<Scalar>`:
 | `filter/AtomAnalogPhaseEq.h` | The same bands with nearly analog phase | See [Phase modes](filters.md#phase-modes) |
 | `DynamicEq.h` | Level detector and gain for one dynamic band | See below |
 | `AtomCharacter.h` | Saturation: clean, subtle, or warm | Adds shaped harmonics to the clean signal. See below. 1x, 2x, or 4x oversampling and first-order antiderivative anti-aliasing. Adds 0, 16, or 24 samples in every mode, so changing the mode does not change the latency |
+| `AtomDiode.h` | Diode clipper | A resistor and two diodes. No latency, no memory, any number of channels. No anti-aliasing, so run it on oversampled audio. See below |
 | `SpectralDynamics.h` | Dynamic EQ for each frequency bin | Works on spectra from the caller and returns a gain per bin and band. Each band can hear its own channels. The band count is set at construction |
 | `Oversampler.h` | Doubles and halves the sample rate | Linear-phase equiripple half-band filters. The latency equals the chosen half length: 8, 16, or 48 samples |
+| `Resampler.h` | Changes the sample rate by a ratio | Factors from 1 to 4 up and down. See below |
+| `LinearRamp.h` | Moves a value to its target in equal steps | Ends exactly on the target |
 | `FractionalDelay.h` | Delay between whole samples | Six-point Lagrange interpolation, 2–120 samples. Use it on oversampled audio |
 | `Fft.h` | Complex and real FFT | Wraps [PFFFT](https://github.com/marton78/pffft). Create plans outside the audio callback |
 | `PartitionedConvolver.h` | Long FIR filters | Splits the filter into blocks, so the work per block stays small. Each block can use another filter. The latency is one block |
@@ -52,3 +55,23 @@ The curve and the position of the smoothing follow [Giannoulis, Massberg, and Re
 4. **Add** the result to the clean signal, which keeps its treble at every oversampling rate.
 
 The anti-aliasing averages the curve between two samples with its antiderivative, as in [Parker, Zavalishin, and Le Bivic](https://dafx.de/paper-archive/2016/dafxpapers/20-DAFx-16_paper_41-PN.pdf). The curve is built only from terms that have an exact one.
+
+## Diode
+
+`CAtomDiode` solves this circuit for each sample: the input feeds a resistor, and one diode per polarity connects its other end to ground. The output is the voltage of the diodes.
+
+- Samples are volts. A higher resistance clips earlier. Zero leaves only the resistance of the diode itself.
+- The diode model has a saturation current, an emission coefficient, and a series resistance, at 20 °C. `DIODE_1N4148` is the default.
+- Normalization scales the output so that an input of 1 gives 1.
+- New settings ramp in 20 ms by default. The resistance ramps on a logarithmic scale.
+- The exact solution uses the Wright omega function, computed as in [Lawrence, Corless, and Jeffrey](https://doi.org/10.1145/2168773.2168779).
+
+## Resampler
+
+`CResampler` streams blocks of any length and keeps the state of each channel, so splitting the input into other blocks gives the same output. It is not an atom, because the output has another length than the input.
+
+- **Output length:** `outputCount()` tells how many samples the next block gives, and `maximumOutputCount()` the most that it can give.
+- **Response:** flat within 0.001 dB up to 0.4535 of the lower sample rate, which is 20 kHz at 44.1 kHz. Images and aliases are at least 100 dB down.
+- **Latency:** 72 samples at the lower of the two rates. For example, 2x delays by 72 input or 144 output samples, and 3/2 by 72 input or 108 output samples. Equal rates pass through without delay. Use `latencyInputSamples()` or `latencyOutputSamples()`; both are whole numbers.
+- **Filter:** a windowed sinc with a Kaiser window, designed in the constructor. Its length has a closed formula, so any ratio works without stored tables. Only the taps that an output sample needs are computed.
+- For 2x and 4x around a nonlinear effect, `Oversampler.h` is cheaper and has less latency.

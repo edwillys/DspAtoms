@@ -10,16 +10,20 @@ endif()
 
 set(library_sources
     src/AtomCharacter.cpp
+    src/AtomDiode.cpp
     src/Crossfade.cpp
     src/DspAtom.cpp
     src/DynamicEq.cpp
     src/Fft.cpp
     src/FractionalDelay.cpp
+    src/LinearRamp.cpp
     src/MidSide.cpp
     src/Oversampler.cpp
     src/PartitionedConvolver.cpp
+    src/Resampler.cpp
     src/SpectralDynamics.cpp
     src/Utils.cpp
+    src/WrightOmega.cpp
     src/filter/AtomAnalogPhaseEq.cpp
     src/filter/AtomEq.cpp
     src/filter/AtomLinearPhaseEq.cpp
@@ -33,6 +37,7 @@ set(library_sources
 set(test_sources
     test/AtomAnalogPhaseEqTests.cpp
     test/AtomCharacterTests.cpp
+    test/AtomDiodeTests.cpp
     test/AtomEqTests.cpp
     test/AtomLinearPhaseEqTests.cpp
     test/DynamicEqTests.cpp
@@ -42,6 +47,7 @@ set(test_sources
     test/LatestValueTests.cpp
     test/MidSideTests.cpp
     test/PartitionedConvolverTests.cpp
+    test/ResamplerTests.cpp
     test/RingBufferTests.cpp
     test/SpectralDynamicsTests.cpp)
 

@@ -14,6 +14,7 @@ DspAtoms is the successor of [dsp_atoms](https://github.com/edwillys/dsp_atoms).
 | `CAtomAnalogPhaseEq` | The same bands with nearly analog phase |
 | `CAtomLinearPhaseEq` | The same bands with linear phase, also with spectral dynamics |
 | `CAtomCharacter` | Saturation with anti-aliasing |
+| `CAtomDiode` | Diode clipper |
 
 - [Atoms and building blocks](docs/atoms.md): the interface, dynamics, saturation, FFT, convolution, oversampling, and more.
 - [Filters](docs/filters.md): EQ filter types, parameters, and design references.
@@ -70,4 +71,4 @@ The settings for clang-format and clang-tidy, and the version of clang-format, c
 
 ## License
 
-[MIT](LICENSE). pffft has its own permissive license.
+[MIT](LICENSE). pffft has its own permissive license. The Wright omega function in [WrightOmega.cpp](src/WrightOmega.cpp) is based on code by Piers Lawrence under the BSD license in that file; include that notice with binaries too.
