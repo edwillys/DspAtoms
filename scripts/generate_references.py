@@ -1,12 +1,13 @@
 """Write the reference signals in test/res that the C++ tests compare with.
 
-The diode reference needs ngspice.
+The diode and JFET references need ngspice.
 """
 
 import csv
 from itertools import zip_longest
 from pathlib import Path
 
+import jfet
 import numpy as np
 from diode import RESISTANCES_OHM, simulate
 from resampler import resample
@@ -22,6 +23,11 @@ def diode_reference():
     voltage, outputs = simulate()
     names = [f"{resistance} ohm" for resistance in RESISTANCES_OHM]
     return {"input": voltage} | dict(zip(names, outputs, strict=True))
+
+
+def jfet_reference():
+    times, outputs = jfet.simulate()
+    return {"time": times} | outputs
 
 
 def resampler_reference():
@@ -54,7 +60,11 @@ def read_reference(path):
     }
 
 
-REFERENCES = {"Diode.csv": diode_reference, "Resampler.csv": resampler_reference}
+REFERENCES = {
+    "Diode.csv": diode_reference,
+    "Jfet.csv": jfet_reference,
+    "Resampler.csv": resampler_reference,
+}
 
 
 def main():

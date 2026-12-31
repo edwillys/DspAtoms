@@ -11,6 +11,7 @@ endif()
 set(library_sources
     src/AtomCharacter.cpp
     src/AtomDiode.cpp
+    src/AtomJfet.cpp
     src/Crossfade.cpp
     src/DspAtom.cpp
     src/DynamicEq.cpp
@@ -19,8 +20,10 @@ set(library_sources
     src/LinearRamp.cpp
     src/MidSide.cpp
     src/Oversampler.cpp
+    src/OversamplingCascade.cpp
     src/PartitionedConvolver.cpp
     src/Resampler.cpp
+    src/SmoothGain.cpp
     src/SpectralDynamics.cpp
     src/Utils.cpp
     src/WrightOmega.cpp
@@ -39,6 +42,8 @@ set(test_sources
     test/AtomCharacterTests.cpp
     test/AtomDiodeTests.cpp
     test/AtomEqTests.cpp
+    test/AtomJfetTests.cpp
+    test/OversamplingCascadeTests.cpp
     test/AtomLinearPhaseEqTests.cpp
     test/DynamicEqTests.cpp
     test/EqSlopeTests.cpp
@@ -50,6 +55,7 @@ set(test_sources
     test/ReferenceFile.cpp
     test/ResamplerTests.cpp
     test/RingBufferTests.cpp
+    test/SmoothGainTests.cpp
     test/SpectralDynamicsTests.cpp)
 
 add_library(DspAtoms STATIC ${library_sources})

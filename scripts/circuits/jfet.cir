@@ -1,0 +1,22 @@
+JFET amplifier of CAtomJfet
+* A generic transistor, not that of a data sheet. test/AtomJfetTests.cpp uses the same values.
+.param amplitude=0.1
+.param bypass=1e-15
+.model jfet NJF(VTO=-2 BETA=1m LAMBDA=0.01 IS=1e-14)
+
+VDD supply 0 9
+VIN in 0 SIN(0 {amplitude} 1000)
+R1 in input 1k
+C1 input gate 22n
+R2 gate 0 500k
+J1 drain gate source jfet
+R3 source 0 1k
+C2 source 0 {bypass}
+R4 supply drain 3.3k
+C3 drain out 1u
+R5 out 0 100k
+
+* interp writes the output at every step of 10 us, not at the steps of the solver.
+.options temp=20 tnom=20 reltol=1e-6 vntol=1e-9 abstol=1e-15 gmin=1e-15 interp
+.tran 10u 5m 0 0.2u
+.end

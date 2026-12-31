@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
+#include <future>
 #include <gtest/gtest.h>
 #include <memory>
 #include <numbers>
@@ -300,17 +302,22 @@ TEST(AtomLinearPhaseEq, WorkerAndAudioThreadExchangeKernelsUnderLoad) {
     constexpr std::uint32_t BLOCK_SIZE = 256;
     constexpr std::uint32_t BLOCK_COUNT = 2000;
     constexpr double MAX_OUTPUT = 4.0;
+    constexpr std::chrono::seconds START_TIMEOUT{30};
     CTestAtom atom;
     atom.prepare(ROUTING_RATE_HZ);
+    atom.requestKernel(tBands{makeBell(ROUTING_TONE_HZ, FADE_GAIN_DB)}, GROUP_BANDS, 0);
     std::atomic<bool> finished{};
     std::uint32_t buildCount{};
+    std::promise<void> firstBuild;
     std::thread worker([&] {
         while (!finished)
-            if (atom.buildRequestedKernel())
-                ++buildCount;
-            else
+            if (!atom.buildRequestedKernel())
                 std::this_thread::yield();
+            else if (++buildCount == 1)
+                firstBuild.set_value();
     });
+    // On a busy computer, all blocks can be done before the worker gets to run.
+    const auto firstBuildStatus = firstBuild.get_future().wait_for(START_TIMEOUT);
     auto loudest = 0.0;
     std::array<double, BLOCK_SIZE> samples{};
     for (std::uint32_t block = 0; block < BLOCK_COUNT; ++block) {
@@ -327,7 +334,7 @@ TEST(AtomLinearPhaseEq, WorkerAndAudioThreadExchangeKernelsUnderLoad) {
     }
     finished = true;
     worker.join();
-    EXPECT_GT(buildCount, 0u);
+    EXPECT_EQ(firstBuildStatus, std::future_status::ready);
     EXPECT_GT(loudest, 0.0);
     EXPECT_LT(loudest, MAX_OUTPUT);
 }

@@ -16,6 +16,7 @@ needs_ngspice = pytest.mark.skipif(spice.find_ngspice() is None, reason="needs n
     [
         # Versions of ngspice use slightly different physical constants.
         pytest.param("Diode.csv", 5e-6, marks=needs_ngspice),
+        pytest.param("Jfet.csv", 1e-3, marks=needs_ngspice),
         ("Resampler.csv", 1e-9),
     ],
 )

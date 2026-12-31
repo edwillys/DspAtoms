@@ -15,6 +15,7 @@ DspAtoms is the successor of [dsp_atoms](https://github.com/edwillys/dsp_atoms).
 | `CAtomLinearPhaseEq` | The same bands with linear phase, also with spectral dynamics |
 | `CAtomCharacter` | Saturation with anti-aliasing |
 | `CAtomDiode` | Diode clipper |
+| `CAtomJfet` | JFET amplifier stage |
 
 - [Atoms and building blocks](docs/atoms.md): the interface, dynamics, saturation, FFT, convolution, oversampling, and more.
 - [Filters](docs/filters.md): EQ filter types, parameters, and design references.
@@ -68,6 +69,7 @@ Circuits are simulated with [ngspice](https://ngspice.sourceforge.io) from the f
 | Script | Purpose |
 | --- | --- |
 | `scripts/diode.py` | Plots the diode clipper and its difference from the simulated circuit |
+| `scripts/jfet.py` | Plots the simulated JFET amplifier |
 | `scripts/resampler.py` | Plots the resampler filters |
 | `scripts/measure.py` | Writes a sine sweep and plots the frequency response from its recording |
 | `scripts/spice.py` | Runs a circuit file for several values of a parameter |
