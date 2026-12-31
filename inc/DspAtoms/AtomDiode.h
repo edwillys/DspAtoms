@@ -31,7 +31,7 @@ template <typename Scalar> class CAtomDiode final : public CDspAtom<Scalar> {
   public:
     using typename CDspAtom<Scalar>::tChannels;
     static constexpr Scalar MAX_RESISTANCE_OHM = Scalar{1e7};
-    static constexpr Scalar DEFAULT_RAMP_SECONDS = Scalar{0.02};
+    static constexpr Scalar DEFAULT_RAMP_SECONDS = NDspAtoms::DEFAULT_RAMP_SECONDS<Scalar>;
 
     explicit CAtomDiode(const sDiodeModel& model = DIODE_1N4148) noexcept;
     // Also ends a ramp.

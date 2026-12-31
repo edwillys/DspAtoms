@@ -1,5 +1,6 @@
 #include "DspAtoms/AtomDiode.h"
 
+#include "DspAtoms/Utils.h"
 #include "WrightOmega.h"
 
 #include <algorithm>
@@ -47,7 +48,7 @@ void CAtomDiode<Scalar>::setSettings(const sDiodeSettings<Scalar>& settings) noe
     const auto logRatio = std::log(mSaturationCurrentA * resistance * mExponentPerVolt);
     const auto gain =
         settings.mNormalized ? Scalar{1} / diodeVoltage(Scalar{1}, loadAt(logRatio)) : Scalar{1};
-    const auto rampSamples = static_cast<std::uint32_t>(std::lround(mRampSeconds * mSampleRateHz));
+    const auto rampSamples = samplesIn(mRampSeconds, mSampleRateHz);
     mLogRatio.setTarget(logRatio, rampSamples);
     mGain.setTarget(gain, rampSamples);
 }

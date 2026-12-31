@@ -23,12 +23,15 @@ Every atom implements `CDspAtom<Scalar>`:
 | `AtomCharacter.h` | Saturation: clean, subtle, or warm | Adds shaped harmonics to the clean signal. See below. 1x, 2x, or 4x oversampling and first-order antiderivative anti-aliasing. Adds 0, 16, or 24 samples in every mode, so changing the mode does not change the latency |
 | `AtomDiode.h` | Diode clipper | A resistor and two diodes. No latency, no memory, any number of channels. No anti-aliasing, so run it on oversampled audio. See below |
 | `AtomJfet.h` | JFET amplifier | A common-source stage with its capacitors. No latency. The channel count is set at construction. No anti-aliasing, so run it on oversampled audio. See below |
+| `AtomNoiseGate.h` | Noise gate | A downward expander for any number of linked channels. No latency. See below |
 | `SpectralDynamics.h` | Dynamic EQ for each frequency bin | Works on spectra from the caller and returns a gain per bin and band. Each band can hear its own channels. The band count is set at construction |
 | `Oversampler.h` | Doubles and halves the sample rate | Linear-phase equiripple half-band filters. The latency equals the chosen half length: 8, 16, or 48 samples |
 | `OversamplingCascade.h` | Raises the sample rate by 1, 2, 4, or 8, and lowers it again | Flat to 20 kHz from 44.1 kHz on. Latency: 0, 48, 52, or 54 samples. Holds the oversampled block, which is changed in place |
 | `Resampler.h` | Changes the sample rate by a ratio | Factors from 1 to 4 up and down. See below |
 | `LinearRamp.h` | Moves a value to its target in equal steps | Ends exactly on the target |
-| `SmoothGain.h` | Applies a gain, or mixes two signals, and glides to new settings | Uses `LinearRamp.h` |
+| `AtomGain.h` | Gain that glides to each new value | Any number of channels. A steady gain of 1 costs nothing |
+| `Crossfader.h` | Glides between two signals | Uses `LinearRamp.h` and `Crossfade.h` |
+| `DelayLine.h` | Delay by whole samples | The longest delay and block are set at compile time |
 | `FractionalDelay.h` | Delay between whole samples | Six-point Lagrange interpolation, 2–120 samples. Use it on oversampled audio |
 | `Fft.h` | Complex and real FFT | Wraps [PFFFT](https://github.com/marton78/pffft). Create plans outside the audio callback |
 | `PartitionedConvolver.h` | Long FIR filters | Splits the filter into blocks, so the work per block stays small. Each block can use another filter. The latency is one block |
@@ -47,6 +50,16 @@ Every atom implements `CDspAtom<Scalar>`:
 The threshold can also be relative to the loudest recent level. That level rises at once and then fades slowly.
 
 The curve and the position of the smoothing follow [Giannoulis, Massberg, and Reiss](https://web.archive.org/web/20210817215022/https://www.eecs.qmul.ac.uk/~josh/documents/2012/GiannoulisMassbergReiss-dynamicrangecompression-JAES2012.pdf).
+
+## Noise gate
+
+`CAtomNoiseGate` lowers a signal the further its level is below a threshold:
+
+1. **Level:** the peak of the loudest channel, with an attack and a release. It waits for the hold time before it falls, so the gate does not follow the wave of a low note.
+2. **Gain:** below the threshold, each decibel less at the input gives as many decibels less at the output as the ratio.
+
+- The threshold is an amplitude and glides to new values in 20 ms. The ratio and the times are set at construction.
+- A threshold of zero turns the gate off. It then does nothing at all, and opens before it takes over again, so switching it on does not click.
 
 ## Character
 

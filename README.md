@@ -15,7 +15,9 @@ DspAtoms is the successor of [dsp_atoms](https://github.com/edwillys/dsp_atoms).
 | `CAtomLinearPhaseEq` | The same bands with linear phase, also with spectral dynamics |
 | `CAtomCharacter` | Saturation with anti-aliasing |
 | `CAtomDiode` | Diode clipper |
+| `CAtomGain` | Gain that glides to new values |
 | `CAtomJfet` | JFET amplifier stage |
+| `CAtomNoiseGate` | Noise gate for linked channels |
 
 - [Atoms and building blocks](docs/atoms.md): the interface, dynamics, saturation, FFT, convolution, oversampling, and more.
 - [Filters](docs/filters.md): EQ filter types, parameters, and design references.

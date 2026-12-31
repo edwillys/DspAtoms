@@ -1,5 +1,7 @@
 #include "DspAtoms/DynamicEq.h"
 
+#include "DspAtoms/Utils.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -44,7 +46,7 @@ template <typename Scalar>
 Scalar CDynamicDetector<Scalar>::smoothingCoefficient(Scalar timeMs, Scalar sampleRateHz) noexcept {
     const auto timeSeconds =
         std::max(timeMs, Scalar{MIN_SMOOTHING_MS}) / Scalar{MILLISECONDS_PER_SECOND};
-    return Scalar{1} - std::exp(Scalar{-1} / (timeSeconds * sampleRateHz));
+    return smoothingStep(timeSeconds, sampleRateHz);
 }
 
 template <typename Scalar>
