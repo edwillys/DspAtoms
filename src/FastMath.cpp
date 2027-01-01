@@ -61,7 +61,8 @@ template <typename Scalar> Scalar exponential(Scalar value) noexcept {
     using tFormat = sFloatFormat<Scalar>;
     using tLogOfTwo = sLogOfTwo<Scalar>;
     constexpr auto PER_LOG_OF_TWO = Scalar{1} / (tLogOfTwo::HIGH + tLogOfTwo::LOW);
-    // Adding this rounds to whole numbers, also below zero.
+    // Adding this rounds to whole numbers, also below zero. The compiler must not cancel it against
+    // the subtraction below, so CMakeLists.txt has an option for this file in case of -ffast-math.
     constexpr auto ROUNDING = static_cast<Scalar>(1.5) * tFormat::WHOLE;
     constexpr auto TERMS = exponentialTerms<Scalar>();
     const auto rounded = value * PER_LOG_OF_TWO + ROUNDING;

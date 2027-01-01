@@ -82,6 +82,23 @@ jobs:
           - platform: macos
             runner: macos-26
             options: ""
+          # Embedded devices. The tests run in an emulator.
+          - platform: linux-arm64-gcc
+            runner: ubuntu-24.04
+            packages: qemu-user g++-aarch64-linux-gnu
+            options: >-
+              -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64
+              -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++
+              "-DCMAKE_CROSSCOMPILING_EMULATOR=qemu-aarch64;-L;/usr/aarch64-linux-gnu"
+          - platform: linux-armhf-gcc
+            runner: ubuntu-24.04
+            packages: qemu-user g++-arm-linux-gnueabihf
+            options: >-
+              -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=armv7l
+              -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc -DCMAKE_CXX_COMPILER=arm-linux-gnueabihf-g++
+              "-DCMAKE_C_FLAGS=-mcpu=cortex-a7 -mfpu=neon-vfpv4"
+              "-DCMAKE_CXX_FLAGS=-mcpu=cortex-a7 -mfpu=neon-vfpv4"
+              "-DCMAKE_CROSSCOMPILING_EMULATOR=qemu-arm;-L;/usr/arm-linux-gnueabihf"
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     defaults:
@@ -89,6 +106,11 @@ jobs:
         shell: bash
     steps:
       - *checkout
+      - name: Install the cross compiler and the emulator
+        if: matrix.packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends ${{ matrix.packages }}
       - name: Configure
         run: cmake -S . -B "$BUILD" -DCMAKE_BUILD_TYPE=Release ${{ matrix.options }}
       - name: Build the tests

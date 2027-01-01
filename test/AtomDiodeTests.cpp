@@ -17,6 +17,12 @@
 
 namespace {
 constexpr double THERMAL_VOLTAGE = 1.380649e-23 * 293.15 / 1.602176634e-19;
+/**
+    How much two results may differ that should be the same. The compiler may round differently in
+    code for several samples at once than in code for one.
+*/
+template <typename Scalar>
+constexpr auto ROUNDING = Scalar{4} * std::numeric_limits<Scalar>::epsilon();
 
 template <typename Scalar> class AtomDiode : public testing::Test {
   protected:
@@ -189,7 +195,7 @@ TYPED_TEST(AtomDiode, AntiAliasingLowersWhatIsNoHarmonic) {
         this->process(diode, samples);
         std::complex<double> sum;
         for (std::size_t sample = 0; sample < samples.size(); ++sample)
-            sum += std::polar(static_cast<double>(samples[sample]), phase(ALIAS_HZ, sample));
+            sum += static_cast<double>(samples[sample]) * std::polar(1.0, phase(ALIAS_HZ, sample));
         return std::abs(sum);
     };
     EXPECT_GT(levelWith(0), LEAST_GAIN * levelWith(1));
@@ -244,7 +250,7 @@ TYPED_TEST(AtomDiode, RampLastsAsLongAsSetAndEndsExactly) {
     const auto rest = std::span{samples}.subspan(RAMP_SAMPLES - 1);
     EXPECT_GT(std::abs(ramp.back() - target), 1e-5);
     for (const auto sample : rest)
-        EXPECT_EQ(sample, target);
+        EXPECT_NEAR(sample, target, ROUNDING<TypeParam>);
 }
 
 TYPED_TEST(AtomDiode, SilenceStaysSilentDuringARamp) {
@@ -281,5 +287,8 @@ TYPED_TEST(AtomDiode, BlockLengthAndChannelsDoNotChangeTheSound) {
     };
     render(whole, SAMPLE_COUNT);
     render(split, SHORT_BLOCK);
-    EXPECT_EQ(whole, split);
+    for (std::size_t channel = 0; channel < CHANNEL_COUNT; ++channel)
+        for (std::size_t sample = 0; sample < SAMPLE_COUNT; ++sample)
+            ASSERT_NEAR(whole[channel][sample], split[channel][sample], ROUNDING<TypeParam>)
+                << sample;
 }

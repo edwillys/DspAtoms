@@ -72,6 +72,13 @@ set_target_properties(DspAtoms PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(DspAtoms PUBLIC inc)
 target_compile_features(DspAtoms PUBLIC cxx_std_20)
 target_link_libraries(DspAtoms PUBLIC PFFFT::PFFFT)
+# DspAtoms is built without -ffast-math, but a project may add it. Then the compiler would reduce
+# (x + ROUNDING) - ROUNDING in FastMath.cpp to x, and the exponential would be up to 26% wrong. This
+# keeps the order of the operations in that file. Without -ffast-math, it changes nothing.
+# See "Fast math" in the README.
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC)
+    set_source_files_properties(src/FastMath.cpp PROPERTIES COMPILE_OPTIONS -fno-associative-math)
+endif()
 
 # Reads the reference signals of tests, also for projects that use the library. The tests define
 # DSPATOMS_TEST_RESOURCES as the folder of their files.
@@ -88,6 +95,10 @@ if(DSPATOMS_BUILD_TESTS)
     add_executable(DspAtomsTests ${test_sources})
     target_link_libraries(DspAtomsTests PRIVATE
         DspAtoms::DspAtoms DspAtoms::ReferenceFile GTest::gtest_main)
+    # Also in a project with -ffast-math, the checks must be exact.
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC)
+        target_compile_options(DspAtomsTests PRIVATE -fno-fast-math)
+    endif()
     # Some helpers are not public.
     target_include_directories(DspAtomsTests PRIVATE src)
     target_compile_definitions(DspAtomsTests PRIVATE
