@@ -19,23 +19,15 @@ def find_ngspice():
     return next((tool for name in names if name and (tool := shutil.which(name))), None)
 
 
-def sweep(circuit, parameter, values, output="v(out)"):
-    """Run the analysis of a circuit file for each value of a parameter.
-
-    Return the swept input and one array of outputs per value.
-    """
+def run_deck(name, text, commands, count):
+    """Run the commands on a circuit. Return the tables that they write as 0.txt, 1.txt, ..."""
     ngspice = find_ngspice()
     if ngspice is None:
         raise RuntimeError("ngspice was not found. Add it to the path or set NGSPICE.")
-    text = (CIRCUIT_DIRECTORY / circuit).read_text(encoding="utf-8")
-    commands = ["set wr_singlescale", "set numdgt=12"]
-    for index, value in enumerate(values):
-        commands += [f"alterparam {parameter}={value}", "reset", "run"]
-        # Without old results, a failed run cannot write them again.
-        commands += [f"wrdata {index}.txt {output}", "destroy all"]
-    control = "\n".join([".control", *commands, "quit", ".endc", ".end", ""])
+    settings = ["set wr_singlescale", "set numdgt=12"]
+    control = "\n".join([".control", *settings, *commands, "quit", ".endc", ".end", ""])
     with tempfile.TemporaryDirectory() as directory:
-        deck = Path(directory) / circuit
+        deck = Path(directory) / name
         deck.write_text(text.removesuffix(".end\n") + control, encoding="utf-8")
         result = subprocess.run(
             [ngspice, "-b", deck.name],
@@ -44,9 +36,24 @@ def sweep(circuit, parameter, values, output="v(out)"):
             text=True,
             timeout=TIMEOUT_SECONDS,
         )
-        files = [Path(directory) / f"{index}.txt" for index in range(len(values))]
+        files = [Path(directory) / f"{index}.txt" for index in range(count)]
         log = result.stdout + result.stderr
-        if "error" in log.lower() or not all(file.exists() for file in files):
-            raise RuntimeError(f"ngspice failed for {circuit}:\n{log}")
-        tables = [np.loadtxt(file, unpack=True) for file in files]
+        failed = any(word in log.lower() for word in ("error", "aborted"))
+        if failed or not all(file.exists() for file in files):
+            raise RuntimeError(f"ngspice failed for {name}:\n{log}")
+        return [np.loadtxt(file, unpack=True) for file in files]
+
+
+def sweep(circuit, parameter, values, output="v(out)"):
+    """Run the analysis of a circuit file for each value of a parameter.
+
+    Return the swept input and one array of outputs per value.
+    """
+    text = (CIRCUIT_DIRECTORY / circuit).read_text(encoding="utf-8")
+    commands = []
+    for index, value in enumerate(values):
+        commands += [f"alterparam {parameter}={value}", "reset", "run"]
+        # Without old results, a failed run cannot write them again.
+        commands += [f"wrdata {index}.txt {output}", "destroy all"]
+    tables = run_deck(circuit, text, commands, len(values))
     return tables[0][0], [table[1] for table in tables]

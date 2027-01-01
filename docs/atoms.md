@@ -21,8 +21,9 @@ Every atom implements `CDspAtom<Scalar>`:
 | `filter/AtomAnalogPhaseEq.h` | The same bands with nearly analog phase | See [Phase modes](filters.md#phase-modes) |
 | `DynamicEq.h` | Level detector and gain for one dynamic band | See below |
 | `AtomCharacter.h` | Saturation: clean, subtle, or warm | Adds shaped harmonics to the clean signal. See below. 1x, 2x, or 4x oversampling and first-order antiderivative anti-aliasing. Adds 0, 16, or 24 samples in every mode, so changing the mode does not change the latency |
-| `AtomDiode.h` | Diode clipper | A resistor and two diodes. No latency, no memory, any number of channels. No anti-aliasing, so run it on oversampled audio. See below |
+| `AtomDiode.h` | Diode clipper | A resistor and two diodes. Any number of channels without latency, or a set number with anti-aliasing. Run it on oversampled audio. See below |
 | `AtomJfet.h` | JFET amplifier | A common-source stage with its capacitors. No latency. The channel count is set at construction. No anti-aliasing, so run it on oversampled audio. See below |
+| `AtomOpAmpStage.h` | Op-amp gain stage | Linear, or a soft clipper with diodes in the feedback. The channel count is set at construction. Run it on oversampled audio. See below |
 | `AtomNoiseGate.h` | Noise gate | A downward expander for any number of linked channels. No latency. See below |
 | `SpectralDynamics.h` | Dynamic EQ for each frequency bin | Works on spectra from the caller and returns a gain per bin and band. Each band can hear its own channels. The band count is set at construction |
 | `Oversampler.h` | Doubles and halves the sample rate | Linear-phase equiripple half-band filters. The latency equals the chosen half length: 8, 16, or 48 samples |
@@ -81,8 +82,19 @@ The anti-aliasing averages the curve between two samples with its antiderivative
 - Normalization scales the output so that an input of 1 gives 1.
 - New settings ramp in 20 ms by default. The resistance ramps on a logarithmic scale.
 - That series resistance counts as part of the resistor, so the output does not include the voltage across it.
-- The formula uses only the conducting diode and leaves out the small current through the other one. This matters only for quiet signals at high resistance: they are 0.1 dB too loud at 100 kΩ, 0.7 dB at 1 MΩ, and 3.4 dB at 10 MΩ. `scripts/diode.py` compares it with a SPICE simulation.
+- The formula solves the circuit with the conducting diode and then adds the other one with one step of Newton's method. `scripts/diode.py` compares it with a SPICE simulation. The difference is below 0.4 mV at 10 MΩ, and below 0.01 mV up to 1 MΩ.
 - The solution uses the Wright omega function, computed as in [Lawrence, Corless, and Jeffrey](https://doi.org/10.1145/2168773.2168779).
+- Anti-aliasing averages the curve between two samples with its antiderivative, as in [Parker, Zavalishin, and Le Bivic](https://dafx.de/paper-archive/2016/dafxpapers/20-DAFx-16_paper_41-PN.pdf). A 5 kHz sine with 60 dB of gain has aliases 25 dB lower with it at 192 kHz. It adds half a sample of delay, and takes 0.5 dB away at a tenth of the sample rate.
+
+## Op-amp stage
+
+`CAtomOpAmpStage` models a non-inverting amplifier: a resistor in the feedback, and a resistor in series with a capacitor from the inverting input to ground. The capacitor keeps the gain of low frequencies at 1. Two diodes across the feedback resistor are optional.
+
+- Samples are volts. The op-amp is ideal, without a limit from its supply.
+- An ideal op-amp sends the current of the leg through the feedback, whatever is there. So the diodes see the same as in the diode clipper with the feedback resistor in front of it, and `CAtomDiode` solves them, with anti-aliasing. The input is then added.
+- With diodes, the stage has half a sample of delay.
+- A new feedback resistance glides in 20 ms on a logarithmic scale, for the gain and the diodes together.
+- `test/AtomOpAmpStageTests.cpp` compares it with a SPICE simulation. At 1 kHz and a sample rate of 3.2 MHz, the difference is below 1 mV.
 
 ## JFET
 
@@ -91,6 +103,7 @@ The anti-aliasing averages the curve between two samples with its antiderivative
 - Samples are volts. The stage inverts the signal.
 - The transistor follows Shichman and Hodges, as the level 1 JFET of SPICE does: cutoff, triode region, and saturation, with channel-length modulation. Two diodes conduct when the gate is above the source or the drain. The capacitances and resistances inside the transistor are left out.
 - `prepare()` starts at the operating point, so there is no thump. `operatingPoint()` tells whether the transistor is in saturation there. A stage at rest in the triode region has little gain.
+- `setSourceResistance()` is the gain control. It glides in 20 ms on a logarithmic scale. The output leaves out the slow shift of the operating point, and the bypass capacitor is charged along with it, so there is no thump.
 - The capacitors use the trapezoidal rule. The two junction voltages come from Newton's method, starting at the last sample, with the step limit of SPICE. The number of steps is bounded.
 - `test/AtomJfetTests.cpp` compares it with a SPICE simulation, from a quiet signal to one that cuts the channel off and makes the gate conduct. At 1 kHz and a sample rate of 400 kHz, the difference is below 1 mV.
 

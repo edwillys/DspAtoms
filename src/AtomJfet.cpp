@@ -1,12 +1,17 @@
 #include "DspAtoms/AtomJfet.h"
 
+#include "DspAtoms/LinearRamp.h"
+#include "DspAtoms/Utils.h"
+
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <span>
 
 namespace NDspAtoms {
 namespace {
@@ -73,15 +78,14 @@ CAtomJfet<Scalar>::CAtomJfet(const sJfetModel<Scalar>& model, const sJfetCircuit
       mCriticalVolt(THERMAL_VOLT<Scalar> *
                     std::log(THERMAL_VOLT<Scalar> /
                              (std::numbers::sqrt2_v<Scalar> * model.mGateSaturationCurrentA))),
-      mChannels(channelCount) {
+      mRest{Scalar{0}, -circuit.mSupplyVolt},
+      mLogSourceResistance(std::log(circuit.mSourceResistanceOhm)), mChannels(channelCount) {
     constexpr auto NONE = Scalar{0};
     assert(model.mTransconductanceAPerV2 > NONE && model.mThresholdVolt < NONE &&
            model.mGateSaturationCurrentA > NONE);
     assert(circuit.mInputCapacitanceF > NONE && circuit.mOutputCapacitanceF > NONE &&
            circuit.mGateResistanceOhm > NONE && circuit.mSourceResistanceOhm > NONE &&
            circuit.mDrainResistanceOhm > NONE && circuit.mLoadResistanceOhm > NONE);
-    constexpr auto DEFAULT_SAMPLE_RATE_HZ = Scalar{48000};
-    findOperatingPoint();
     prepare(DEFAULT_SAMPLE_RATE_HZ);
 }
 
@@ -119,8 +123,8 @@ auto CAtomJfet<Scalar>::currentsAt(const sJunctions& junctions) const noexcept -
 }
 
 template <typename Scalar>
-auto CAtomJfet<Scalar>::slopes(const sTerminals& terminals, const sCurrents& currents) noexcept
-    -> sMatrix {
+auto CAtomJfet<Scalar>::slopes(const sTerminals& terminals,
+                               const sCurrents& currents) noexcept -> sMatrix {
     const auto gate = terminals.mGateOhm;
     const auto source = terminals.mSourceOhm;
     const auto drain = terminals.mDrainOhm;
@@ -145,8 +149,8 @@ Scalar CAtomJfet<Scalar>::limitStep(Scalar next, Scalar previous) const noexcept
 }
 
 template <typename Scalar>
-auto CAtomJfet<Scalar>::solve(const sTerminals& terminals, sJunctions junctions) const noexcept
-    -> sJunctions {
+auto CAtomJfet<Scalar>::solve(const sTerminals& terminals,
+                              sJunctions junctions) const noexcept -> sJunctions {
     // Newton's method squares the error, so the last step can be this large.
     const auto tolerance = std::sqrt(std::numeric_limits<Scalar>::epsilon());
     for (int iteration = 0; iteration < MAX_ITERATIONS; ++iteration) {
@@ -172,15 +176,15 @@ auto CAtomJfet<Scalar>::solve(const sTerminals& terminals, sJunctions junctions)
     return junctions;
 }
 
-template <typename Scalar> void CAtomJfet<Scalar>::findOperatingPoint() noexcept {
+template <typename Scalar> void CAtomJfet<Scalar>::findOperatingPoint(Scalar sourceOhm) noexcept {
     // Capacitors carry no direct current.
     const sTerminals terminals{.mGateVolt = Scalar{0},
                                .mGateOhm = mCircuit.mGateResistanceOhm,
                                .mSourceVolt = Scalar{0},
-                               .mSourceOhm = mCircuit.mSourceResistanceOhm,
+                               .mSourceOhm = sourceOhm,
                                .mDrainVolt = mCircuit.mSupplyVolt,
                                .mDrainOhm = mCircuit.mDrainResistanceOhm};
-    mRest = solve(terminals, {Scalar{0}, -terminals.mDrainVolt});
+    mRest = solve(terminals, mRest);
     const auto currents = currentsAt(mRest);
     const auto gate = -terminals.mGateOhm * (currents.mGateSource + currents.mGateDrain);
     const auto overdrive = mRest.mGateSource - mModel.mThresholdVolt;
@@ -192,7 +196,35 @@ template <typename Scalar> void CAtomJfet<Scalar>::findOperatingPoint() noexcept
                                      overdrive <= mRest.mGateSource - mRest.mGateDrain};
 }
 
+template <typename Scalar>
+Scalar CAtomJfet<Scalar>::sourceOhm(Scalar resistanceOhm) const noexcept {
+    return resistanceOhm / (Scalar{1} + mBypassSiemens / Scalar{2} * resistanceOhm);
+}
+
+template <typename Scalar> Scalar CAtomJfet<Scalar>::sourceResistance() const noexcept {
+    return std::exp(mLogSourceResistance.value());
+}
+
+template <typename Scalar> void CAtomJfet<Scalar>::setSourceResistance(Scalar ohm) noexcept {
+    assert(ohm > Scalar{0});
+    const auto target = std::log(ohm);
+    if (!isSameValue(target, mLogSourceResistance.target()))
+        mLogSourceResistance.setTarget(target,
+                                       samplesIn(DEFAULT_RAMP_SECONDS<Scalar>, mSampleRateHz));
+}
+
+template <typename Scalar> void CAtomJfet<Scalar>::reset() noexcept {
+    mLogSourceResistance.finish();
+    findOperatingPoint(sourceResistance());
+    mTerminals.mSourceOhm = sourceOhm(sourceResistance());
+    std::ranges::fill(mChannels, sChannel{.mJunctions = mRest,
+                                          .mInputVolt = -mOperatingPoint.mGateVolt,
+                                          .mBypassCurrent = mBypassSiemens / Scalar{2} *
+                                                            mOperatingPoint.mSourceVolt});
+}
+
 template <typename Scalar> void CAtomJfet<Scalar>::prepare(Scalar sampleRateHz) noexcept {
+    mSampleRateHz = sampleRateHz;
     // The trapezoidal rule turns a capacitor into a resistance and a voltage from the past.
     const auto capacitorOhm = [sampleRateHz](Scalar farad) {
         return Scalar{1} / (Scalar{2} * farad * sampleRateHz);
@@ -201,30 +233,26 @@ template <typename Scalar> void CAtomJfet<Scalar>::prepare(Scalar sampleRateHz) 
     const auto outputCapacitor = capacitorOhm(mCircuit.mOutputCapacitanceF);
     const auto input = mCircuit.mInputResistanceOhm + inputCapacitor;
     const auto output = mCircuit.mLoadResistanceOhm + outputCapacitor;
-    const auto bypassSiemens = Scalar{2} * mCircuit.mBypassCapacitanceF * sampleRateHz;
     mInputShare = mCircuit.mGateResistanceOhm / (mCircuit.mGateResistanceOhm + input);
     mInputCharge = Scalar{2} * inputCapacitor / input;
-    mBypassSiemens = Scalar{2} * bypassSiemens;
+    mBypassSiemens = Scalar{2} * (Scalar{2} * mCircuit.mBypassCapacitanceF * sampleRateHz);
     mSupplyShare = output / (output + mCircuit.mDrainResistanceOhm);
     mOutputCharge = Scalar{2} * outputCapacitor / output;
     mLoadShare = mCircuit.mLoadResistanceOhm / output;
     mTerminals = {.mGateOhm = parallel(input, mCircuit.mGateResistanceOhm),
-                  .mSourceOhm =
-                      Scalar{1} / (Scalar{1} / mCircuit.mSourceResistanceOhm + bypassSiemens),
                   .mDrainOhm = parallel(output, mCircuit.mDrainResistanceOhm)};
-    std::ranges::fill(mChannels,
-                      sChannel{.mJunctions = mRest,
-                               .mInputVolt = -mOperatingPoint.mGateVolt,
-                               .mBypassCurrent = bypassSiemens * mOperatingPoint.mSourceVolt});
+    reset();
 }
 
 template <typename Scalar>
-Scalar CAtomJfet<Scalar>::processSample(sChannel& channel, Scalar input) const noexcept {
+Scalar CAtomJfet<Scalar>::processSample(sChannel& channel, Scalar input,
+                                        const sBias& bias) const noexcept {
     const auto driven = std::clamp(input, -MAX_INPUT_VOLT, MAX_INPUT_VOLT) - channel.mInputVolt;
-    const auto rest = mOperatingPoint.mDrainVolt;
+    const auto rest = bias.mDrainVolt;
     const auto supply = mCircuit.mSupplyVolt - rest;
     auto terminals = mTerminals;
     terminals.mGateVolt = mInputShare * driven;
+    terminals.mSourceOhm = bias.mSourceOhm;
     terminals.mSourceVolt = channel.mBypassCurrent * terminals.mSourceOhm;
     terminals.mDrainVolt =
         rest + channel.mOutputVolt + mSupplyShare * (supply - channel.mOutputVolt);
@@ -243,13 +271,48 @@ Scalar CAtomJfet<Scalar>::processSample(sChannel& channel, Scalar input) const n
 }
 
 template <typename Scalar>
+void CAtomJfet<Scalar>::processGlide(tChannels channels, std::uint32_t start,
+                                     std::uint32_t sampleCount) noexcept {
+    std::array<Scalar, GLIDE_CHUNK_SAMPLES> logResistances;
+    mLogSourceResistance.advance(std::span{logResistances}.first(sampleCount));
+    // The operating point is nearly straight over such a short piece.
+    CLinearRamp<Scalar> drain(mOperatingPoint.mDrainVolt);
+    const auto previousSourceVolt = mOperatingPoint.mSourceVolt;
+    findOperatingPoint(sourceResistance());
+    // Charges the bypass capacitor to the new operating point, which it would reach only slowly.
+    const auto bypassStep = mBypassSiemens / Scalar{2} *
+                            (mOperatingPoint.mSourceVolt - previousSourceVolt) /
+                            static_cast<Scalar>(sampleCount);
+    drain.setTarget(mOperatingPoint.mDrainVolt, sampleCount);
+    std::array<Scalar, GLIDE_CHUNK_SAMPLES> drains;
+    drain.advance(std::span{drains}.first(sampleCount));
+    std::array<sBias, GLIDE_CHUNK_SAMPLES> biases;
+    for (std::uint32_t sample = 0; sample < sampleCount; ++sample)
+        biases[sample] = {sourceOhm(std::exp(logResistances[sample])), drains[sample]};
+    for (std::size_t index = 0; index < channels.size(); ++index)
+        for (std::uint32_t sample = 0; sample < sampleCount; ++sample) {
+            auto& output = channels[index][start + sample];
+            mChannels[index].mBypassCurrent += bypassStep;
+            output = processSample(mChannels[index], output, biases[sample]);
+        }
+    mTerminals.mSourceOhm = biases[sampleCount - 1].mSourceOhm;
+}
+
+template <typename Scalar>
 void CAtomJfet<Scalar>::process(tChannels channels, std::uint32_t sampleCount) noexcept {
     assert(channels.size() <= mChannels.size());
+    std::uint32_t start = 0;
+    while (start < sampleCount && mLogSourceResistance.remainingSamples() > 0) {
+        const auto length = std::min(
+            {sampleCount - start, mLogSourceResistance.remainingSamples(), GLIDE_CHUNK_SAMPLES});
+        processGlide(channels, start, length);
+        start += length;
+    }
+    const sBias bias{mTerminals.mSourceOhm, mOperatingPoint.mDrainVolt};
     for (std::size_t index = 0; index < channels.size(); ++index) {
         auto state = mChannels[index];
-        auto* const samples = channels[index];
-        for (std::uint32_t sample = 0; sample < sampleCount; ++sample)
-            samples[sample] = processSample(state, samples[sample]);
+        for (auto& sample : std::span{channels[index], sampleCount}.subspan(start))
+            sample = processSample(state, sample, bias);
         mChannels[index] = state;
     }
 }
@@ -265,7 +328,7 @@ template <typename Scalar> Scalar CAtomJfet<Scalar>::smallSignalGain() const noe
     const auto bypassed = mCircuit.mBypassCapacitanceF > Scalar{0};
     const sTerminals terminals{
         .mGateOhm = driven * mCircuit.mInputResistanceOhm,
-        .mSourceOhm = bypassed ? Scalar{0} : mCircuit.mSourceResistanceOhm,
+        .mSourceOhm = bypassed ? Scalar{0} : sourceResistance(),
         .mDrainOhm = parallel(mCircuit.mDrainResistanceOhm, mCircuit.mLoadResistanceOhm)};
     // The change of each junction for a change of one volt at the input.
     const auto currents = currentsAt(mRest);

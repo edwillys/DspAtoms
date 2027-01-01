@@ -1,9 +1,11 @@
 #pragma once
 
 #include "DspAtoms/DspAtom.h"
+#include "DspAtoms/LinearRamp.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace NDspAtoms {
@@ -54,6 +56,12 @@ template <typename Scalar> class CAtomJfet final : public CDspAtom<Scalar> {
     void prepare(Scalar sampleRateHz) noexcept override;
     void process(tChannels channels, std::uint32_t sampleCount) noexcept override;
 
+    // Glides to a new source resistor, which changes the gain. The operating point moves with it,
+    // but the output and the capacitors take that as given, so there is no thump.
+    void setSourceResistance(Scalar ohm) noexcept;
+    // Returns to the operating point and ends a glide.
+    void reset() noexcept;
+
     const sJfetOperatingPoint<Scalar>& operatingPoint() const noexcept;
     // Gain of a quiet signal for which all capacitors are short circuits. Below zero.
     Scalar smallSignalGain() const noexcept;
@@ -96,6 +104,12 @@ template <typename Scalar> class CAtomJfet final : public CDspAtom<Scalar> {
         sJunctions solve(const sJunctions& volts) const noexcept;
     };
 
+    // What changes while the source resistor glides.
+    struct sBias {
+        Scalar mSourceOhm{};
+        Scalar mDrainVolt{}; // Of the operating point.
+    };
+
     // The memory of a capacitor in the trapezoidal rule.
     struct sChannel {
         sJunctions mJunctions;
@@ -109,14 +123,25 @@ template <typename Scalar> class CAtomJfet final : public CDspAtom<Scalar> {
     static sMatrix slopes(const sTerminals& terminals, const sCurrents& currents) noexcept;
     sJunctions solve(const sTerminals& terminals, sJunctions junctions) const noexcept;
     Scalar limitStep(Scalar next, Scalar previous) const noexcept;
-    void findOperatingPoint() noexcept;
-    Scalar processSample(sChannel& channel, Scalar input) const noexcept;
+    // Starts from the last one.
+    void findOperatingPoint(Scalar sourceOhm) noexcept;
+    Scalar sourceResistance() const noexcept;
+    // The source resistor together with the bypass capacitor.
+    Scalar sourceOhm(Scalar resistanceOhm) const noexcept;
+    void processGlide(tChannels channels, std::uint32_t start, std::uint32_t sampleCount) noexcept;
+    Scalar processSample(sChannel& channel, Scalar input, const sBias& bias) const noexcept;
 
     sJfetModel<Scalar> mModel;
     sJfetCircuit<Scalar> mCircuit;
     Scalar mCriticalVolt;
     sJunctions mRest;
     sJfetOperatingPoint<Scalar> mOperatingPoint;
+
+    static constexpr std::uint32_t GLIDE_CHUNK_SAMPLES = 8;
+    static constexpr Scalar DEFAULT_SAMPLE_RATE_HZ = Scalar{48000};
+    Scalar mSampleRateHz = DEFAULT_SAMPLE_RATE_HZ;
+    // By the same ratio for each step, as the gain is heard.
+    CLinearRamp<Scalar> mLogSourceResistance;
 
     // The circuit at the current sample rate.
     sTerminals mTerminals;

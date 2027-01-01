@@ -14,6 +14,7 @@ set(library_sources
     src/AtomGain.cpp
     src/AtomJfet.cpp
     src/AtomNoiseGate.cpp
+    src/AtomOpAmpStage.cpp
     src/Crossfade.cpp
     src/Crossfader.cpp
     src/DspAtom.cpp
@@ -48,6 +49,7 @@ set(test_sources
     test/AtomJfetTests.cpp
     test/AtomLinearPhaseEqTests.cpp
     test/AtomNoiseGateTests.cpp
+    test/AtomOpAmpStageTests.cpp
     test/CrossfaderTests.cpp
     test/DelayLineTests.cpp
     test/DynamicEqTests.cpp
@@ -58,7 +60,6 @@ set(test_sources
     test/MidSideTests.cpp
     test/OversamplingCascadeTests.cpp
     test/PartitionedConvolverTests.cpp
-    test/ReferenceFile.cpp
     test/ResamplerTests.cpp
     test/RingBufferTests.cpp
     test/SpectralDynamicsTests.cpp)
@@ -70,13 +71,21 @@ target_include_directories(DspAtoms PUBLIC inc)
 target_compile_features(DspAtoms PUBLIC cxx_std_20)
 target_link_libraries(DspAtoms PUBLIC PFFFT::PFFFT)
 
+# Reads the reference signals of tests, also for projects that use the library. The tests define
+# DSPATOMS_TEST_RESOURCES as the folder of their files.
+add_library(DspAtomsReferenceFile INTERFACE)
+add_library(DspAtoms::ReferenceFile ALIAS DspAtomsReferenceFile)
+target_sources(DspAtomsReferenceFile INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/test/ReferenceFile.cpp")
+target_include_directories(DspAtomsReferenceFile INTERFACE test)
+
 if(DSPATOMS_BUILD_TESTS)
     include(cmake/ProvideGoogleTest.cmake)
     include(GoogleTest)
     enable_testing()
 
     add_executable(DspAtomsTests ${test_sources})
-    target_link_libraries(DspAtomsTests PRIVATE DspAtoms::DspAtoms GTest::gtest_main)
+    target_link_libraries(DspAtomsTests PRIVATE
+        DspAtoms::DspAtoms DspAtoms::ReferenceFile GTest::gtest_main)
     target_compile_definitions(DspAtomsTests PRIVATE
         DSPATOMS_TEST_RESOURCES="${CMAKE_CURRENT_SOURCE_DIR}/test/res")
     gtest_discover_tests(DspAtomsTests
@@ -89,6 +98,7 @@ set(analysis_module deps/DspGuidelines/cpp/ClangTidyChecks.cmake)
 if(PROJECT_IS_TOP_LEVEL AND DSPATOMS_BUILD_TESTS AND EXISTS "${PROJECT_SOURCE_DIR}/${analysis_module}")
     include(${analysis_module})
     list(TRANSFORM library_sources PREPEND "${PROJECT_SOURCE_DIR}/")
+    list(APPEND test_sources test/ReferenceFile.cpp)
     list(TRANSFORM test_sources PREPEND "${PROJECT_SOURCE_DIR}/")
     add_clang_tidy_target(check-analysis
         HEADER_FILTER "[/\\\\](inc[/\\\\]DspAtoms|src|test)[/\\\\]([^/\\\\]+[/\\\\])?[^/\\\\]+\\.h$"

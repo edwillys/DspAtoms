@@ -73,6 +73,7 @@ TYPED_TEST(AtomJfet, FollowsTheCircuit) {
     const auto count = signals.extract("time").mapped().size();
     ASSERT_EQ(signals.size(), 5U);
     for (const auto& [name, expected] : signals) {
+        ASSERT_EQ(expected.size(), count);
         const auto bypassed = name == "bypassed";
         const auto amplitude = bypassed ? DEFAULT_AMPLITUDE_VOLT : std::stod(name);
         NDspAtoms::CAtomJfet<TypeParam> jfet(
@@ -128,6 +129,36 @@ TYPED_TEST(AtomJfet, QuietSignalsGetTheSmallSignalGain) {
         const auto [lowest, highest] = std::ranges::minmax(samples);
         EXPECT_NEAR(-(highest - lowest) / (2.0 * AMPLITUDE_VOLT), jfet.smallSignalGain(),
                     TOLERANCE);
+    }
+}
+
+TYPED_TEST(AtomJfet, GlidesToANewSourceResistorWithoutAThump) {
+    constexpr auto LOW_OHM = TypeParam{470}, HIGH_OHM = TypeParam{3300};
+    constexpr double QUIET_VOLT = 0.01, TOLERANCE = 0.03, LARGEST_THUMP_VOLT = 1.5e-3;
+    constexpr std::size_t GLIDE_SAMPLES = 2400, PERIOD_SAMPLES = 48;
+    for (auto circuit : {CIRCUIT<TypeParam>, bypassedCircuit<TypeParam>()}) {
+        circuit.mSourceResistanceOhm = HIGH_OHM;
+        NDspAtoms::CAtomJfet<TypeParam> jfet(MODEL<TypeParam>, circuit, 1);
+        const auto highGain = jfet.smallSignalGain();
+        jfet.setSourceResistance(LOW_OHM); // Moves the drain by volts.
+        std::vector<TypeParam> silence(GLIDE_SAMPLES);
+        this->process(jfet, silence);
+        const auto [lowest, highest] = std::ranges::minmax(silence);
+        EXPECT_LT(std::max(-lowest, highest), LARGEST_THUMP_VOLT);
+
+        // Now it is the same as one that was built with this resistor.
+        circuit.mSourceResistanceOhm = LOW_OHM;
+        NDspAtoms::CAtomJfet<TypeParam> expected(MODEL<TypeParam>, circuit, 1);
+        EXPECT_GT(std::abs(jfet.smallSignalGain()), std::abs(highGain));
+        EXPECT_NEAR(jfet.smallSignalGain(), expected.smallSignalGain(), TOLERANCE);
+        EXPECT_NEAR(jfet.operatingPoint().mDrainVolt, expected.operatingPoint().mDrainVolt, 1e-5);
+        auto samples = this->sine(QUIET_VOLT, SAMPLE_RATE_HZ, PERIOD_SAMPLES);
+        auto reference = samples;
+        jfet.reset();
+        this->process(jfet, samples);
+        this->process(expected, reference);
+        for (std::size_t sample = 0; sample < PERIOD_SAMPLES; ++sample)
+            ASSERT_NEAR(samples[sample], reference[sample], 1e-5);
     }
 }
 

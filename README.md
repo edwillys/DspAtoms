@@ -18,6 +18,7 @@ DspAtoms is the successor of [dsp_atoms](https://github.com/edwillys/dsp_atoms).
 | `CAtomGain` | Gain that glides to new values |
 | `CAtomJfet` | JFET amplifier stage |
 | `CAtomNoiseGate` | Noise gate for linked channels |
+| `CAtomOpAmpStage` | Op-amp gain stage and soft clipper |
 
 - [Atoms and building blocks](docs/atoms.md): the interface, dynamics, saturation, FFT, convolution, oversampling, and more.
 - [Filters](docs/filters.md): EQ filter types, parameters, and design references.

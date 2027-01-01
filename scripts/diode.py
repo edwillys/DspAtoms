@@ -17,21 +17,16 @@ EXPONENT_VOLT = EMISSION_COEFFICIENT * BOLTZMANN_J_PER_K * TEMPERATURE_K / ELECT
 RESISTANCES_OHM = (0, 1, 10, 1000, 10000, 100000, 1000000, 10000000)
 
 
-def maximum_error(resistance_ohm):
-    """Return how far clip() can be above the circuit, in volts.
-
-    The formula leaves out the diode that does not conduct. Its current is at most the saturation
-    current.
-    """
-    return SATURATION_CURRENT_A * (resistance_ohm + SERIES_RESISTANCE_OHM)
-
-
 def clip(voltage, resistance_ohm):
     """Return the output of the atom."""
     offset = SATURATION_CURRENT_A * (resistance_ohm + SERIES_RESISTANCE_OHM)
     driven = np.abs(voltage) + offset
     omega = wrightomega(driven / EXPONENT_VOLT + np.log(offset / EXPONENT_VOLT))
-    return np.sign(voltage) * (driven - EXPONENT_VOLT * omega)
+    single = driven - EXPONENT_VOLT * omega
+    # The other diode, with one step of Newton's method.
+    leakage = -np.expm1(-single / EXPONENT_VOLT)
+    slope = 1.0 + (driven - single + offset * (1.0 - leakage)) / EXPONENT_VOLT
+    return np.sign(voltage) * (single - offset * leakage / slope)
 
 
 def simulate():
