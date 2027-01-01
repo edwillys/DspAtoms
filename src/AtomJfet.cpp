@@ -24,8 +24,11 @@ constexpr auto THERMAL_VOLT =
 template <typename Scalar> constexpr auto PER_THERMAL_VOLT = Scalar{1} / THERMAL_VOLT<Scalar>;
 // Usually two or three are enough. Loud steps need more.
 constexpr int MAX_ITERATIONS = 32;
-// Below this multiple of the thermal voltage, the current of a diode no longer changes.
-template <typename Scalar> constexpr auto OFF_VOLTAGES = Scalar{-40};
+// Below this multiple of the thermal voltage, the current of a diode no longer changes: what is
+// left out is 2e-9 of its saturation current.
+template <typename Scalar> constexpr auto OFF_VOLTAGES = Scalar{-20};
+// Newton's method squares the error, so after a step this small, a nanovolt of it is left.
+template <typename Scalar> constexpr auto SMALL_STEP_VOLT = static_cast<Scalar>(1e-5);
 
 template <typename Scalar> struct sDiodeCurrent {
     Scalar mCurrent;
@@ -151,8 +154,9 @@ Scalar CAtomJfet<Scalar>::limitStep(Scalar next, Scalar previous) const noexcept
 template <typename Scalar>
 auto CAtomJfet<Scalar>::solve(const sTerminals& terminals,
                               sJunctions junctions) const noexcept -> sJunctions {
-    // Newton's method squares the error, so the last step can be this large.
-    const auto tolerance = std::sqrt(std::numeric_limits<Scalar>::epsilon());
+    // Rounding with float does not allow smaller steps than the root.
+    const auto tolerance =
+        std::max(std::sqrt(std::numeric_limits<Scalar>::epsilon()), SMALL_STEP_VOLT<Scalar>);
     for (int iteration = 0; iteration < MAX_ITERATIONS; ++iteration) {
         const auto currents = currentsAt(junctions);
         const auto gate =

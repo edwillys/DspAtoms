@@ -84,6 +84,7 @@ The anti-aliasing averages the curve between two samples with its antiderivative
 - That series resistance counts as part of the resistor, so the output does not include the voltage across it.
 - The formula solves the circuit with the conducting diode and then adds the other one with one step of Newton's method. `scripts/diode.py` compares it with a SPICE simulation. The difference is below 0.4 mV at 10 MΩ, and below 0.01 mV up to 1 MΩ.
 - The solution uses the Wright omega function, computed as in [Lawrence, Corless, and Jeffrey](https://doi.org/10.1145/2168773.2168779).
+- It has no branches and no calls of the standard library, so the compiler solves several samples at once, on any processor. Its exponential function and logarithm are in `src/FastMath.cpp`. This takes less than half the time.
 - Anti-aliasing averages the curve between two samples with its antiderivative, as in [Parker, Zavalishin, and Le Bivic](https://dafx.de/paper-archive/2016/dafxpapers/20-DAFx-16_paper_41-PN.pdf). A 5 kHz sine with 60 dB of gain has aliases 25 dB lower with it at 192 kHz. It adds half a sample of delay, and takes 0.5 dB away at a tenth of the sample rate.
 
 ## Op-amp stage

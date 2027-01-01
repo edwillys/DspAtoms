@@ -1,5 +1,5 @@
 /*
- * Based on the real Wright omega function in SciPy (scipy/special/wright.cc), which is also
+ * The iteration is based on the real Wright omega function in SciPy (scipy/special/wright.cc), also
  * published as ACM TOMS algorithm 917 and relicensed as BSD by its author:
  *
  * Copyright (C) Piers Lawrence.
@@ -30,51 +30,94 @@
  */
 #include "WrightOmega.h"
 
-#include <cmath>
-#include <limits>
+#include "FastMath.h"
+#include "Polynomial.h"
+
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <span>
 
 namespace NDspAtoms {
 namespace {
-constexpr int REFINEMENT_COUNT = 2;
+constexpr std::size_t CHUNK_SIZE = 64;
+template <typename Scalar> using tChunk = std::array<Scalar, CHUNK_SIZE>;
 
-/** One step of the Fritsch, Shafer, and Crowley iteration. */
-template <typename Scalar> Scalar refine(Scalar omega, Scalar value) noexcept {
-    constexpr auto TWO_THIRDS = Scalar{2} / Scalar{3};
-    const auto residual = value - omega - std::log(omega);
-    const auto next = omega + Scalar{1};
-    const auto scale = Scalar{2} * next * (next + TWO_THIRDS * residual);
-    const auto error = residual / next * (scale - residual) / (scale - Scalar{2} * residual);
-    return omega * (Scalar{1} + error);
+/** Within 0.3% of the Wright omega function. */
+template <typename Scalar>
+void guessWrightOmega(std::span<const Scalar> values, tChunk<Scalar>& guesses) noexcept {
+    constexpr auto MIDDLE_START = Scalar{-2};
+    constexpr auto MIDDLE_CENTER = Scalar{1};
+    constexpr auto MIDDLE_END = Scalar{4};
+    // A least-squares fit of the relative error around the center, which is below 0.006%.
+    constexpr std::array MIDDLE{
+        static_cast<Scalar>(-6.275215e-6),    static_cast<Scalar>(-8.249934e-6),
+        static_cast<Scalar>(2.50136609e-4),   static_cast<Scalar>(-4.26767545e-4),
+        static_cast<Scalar>(-5.349498606e-3), static_cast<Scalar>(6.262902996e-2),
+        static_cast<Scalar>(0.5001391947),    static_cast<Scalar>(0.9999828368)};
+    // The start of the series in the exponential of the value.
+    constexpr std::array LOW{static_cast<Scalar>(125.0 / 24.0), static_cast<Scalar>(-8.0 / 3.0),
+                             static_cast<Scalar>(1.5), Scalar{-1}, Scalar{1}};
+    tChunk<Scalar> exponentials;
+    tChunk<Scalar> logarithms;
+    for (std::size_t index = 0; index < values.size(); ++index) {
+        exponentials[index] = std::min(values[index], MIDDLE_START);
+        logarithms[index] = std::max(values[index], MIDDLE_END);
+    }
+    fastExp(std::span{exponentials}.first(values.size()));
+    fastLog(std::span{logarithms}.first(values.size()));
+    for (std::size_t index = 0; index < values.size(); ++index) {
+        const auto value = values[index];
+        const auto low = exponentials[index] * polynomial(exponentials[index], LOW);
+        const auto middle =
+            polynomial(std::clamp(value, MIDDLE_START, MIDDLE_END) - MIDDLE_CENTER, MIDDLE);
+        // The start of the series for large values.
+        const auto large = std::max(value, MIDDLE_END);
+        const auto logarithm = logarithms[index];
+        const auto high =
+            large - logarithm +
+            logarithm / large * (Scalar{1} + (logarithm - Scalar{2}) / (Scalar{2} * large));
+        const auto upper = value > MIDDLE_END ? high : middle;
+        guesses[index] = value < MIDDLE_START ? low : upper;
+    }
 }
 
-template <typename Scalar> Scalar firstGuess(Scalar value) noexcept {
-    constexpr auto EXPONENTIAL_END = Scalar{-2};
-    constexpr auto MIDDLE_END = Scalar{1};
-    constexpr auto MIDDLE_SLOPE = Scalar{2} / Scalar{3};
-    if (value < EXPONENTIAL_END)
-        return std::exp(value);
-    if (value < MIDDLE_END)
-        return std::exp(MIDDLE_SLOPE * (value - Scalar{1}));
-    const auto logarithm = std::log(value);
-    return value - logarithm + logarithm / value;
+/** One step of the Fritsch, Shafer, and Crowley iteration. It raises the error to the fourth power.
+ */
+template <typename Scalar>
+void solveChunk(std::span<Scalar> values, std::span<Scalar> logarithms) noexcept {
+    constexpr auto TWO_THIRDS = Scalar{2} / Scalar{3};
+    // The start of the series of log(1 + error), divided by the error.
+    constexpr std::array CHANGE{static_cast<Scalar>(-0.25), static_cast<Scalar>(1.0 / 3.0),
+                                static_cast<Scalar>(-0.5), Scalar{1}};
+    tChunk<Scalar> guesses;
+    guessWrightOmega<Scalar>(values, guesses);
+    std::copy_n(guesses.begin(), values.size(), logarithms.begin());
+    fastLog(logarithms);
+    for (std::size_t index = 0; index < values.size(); ++index) {
+        const auto guess = guesses[index];
+        const auto next = guess + Scalar{1};
+        const auto residual = values[index] - guess - logarithms[index];
+        // Divided by the usual denominators, so that nothing overflows.
+        const auto share = residual / next;
+        const auto scale = Scalar{2} * (next + TWO_THIRDS * residual);
+        const auto error = share * (scale - share) / (scale - Scalar{2} * share);
+        values[index] = guess * (Scalar{1} + error);
+        logarithms[index] += error * polynomial(error, CHANGE);
+    }
 }
 } // namespace
 
-template <typename Scalar> Scalar wrightOmega(Scalar value) noexcept {
-    // Below, exp(value) is exact. Above, the logarithm is lost in the rounding of the value, and
-    // the squares in the iteration could overflow.
-    constexpr auto EXPONENTIAL_LIMIT = Scalar{-50};
-    constexpr auto LINEAR_LIMIT = Scalar{64} / std::numeric_limits<Scalar>::epsilon();
-    if (value < EXPONENTIAL_LIMIT)
-        return std::exp(value);
-    if (value > LINEAR_LIMIT)
-        return value;
-    auto omega = firstGuess(value);
-    for (int step = 0; step < REFINEMENT_COUNT; ++step)
-        omega = refine(omega, value);
-    return omega;
+template <typename Scalar>
+void wrightOmega(std::span<Scalar> values, std::span<Scalar> logarithms) noexcept {
+    assert(values.size() == logarithms.size());
+    for (std::size_t start = 0; start < values.size(); start += CHUNK_SIZE) {
+        const auto count = std::min(CHUNK_SIZE, values.size() - start);
+        solveChunk(values.subspan(start, count), logarithms.subspan(start, count));
+    }
 }
 
-template float wrightOmega<float>(float) noexcept;
-template double wrightOmega<double>(double) noexcept;
+template void wrightOmega<float>(std::span<float>, std::span<float>) noexcept;
+template void wrightOmega<double>(std::span<double>, std::span<double>) noexcept;
 } // namespace NDspAtoms

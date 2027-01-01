@@ -19,6 +19,7 @@ set(library_sources
     src/Crossfader.cpp
     src/DspAtom.cpp
     src/DynamicEq.cpp
+    src/FastMath.cpp
     src/Fft.cpp
     src/FractionalDelay.cpp
     src/LinearRamp.cpp
@@ -54,6 +55,7 @@ set(test_sources
     test/DelayLineTests.cpp
     test/DynamicEqTests.cpp
     test/EqSlopeTests.cpp
+    test/FastMathTests.cpp
     test/FftTests.cpp
     test/FractionalDelayTests.cpp
     test/LatestValueTests.cpp
@@ -86,6 +88,8 @@ if(DSPATOMS_BUILD_TESTS)
     add_executable(DspAtomsTests ${test_sources})
     target_link_libraries(DspAtomsTests PRIVATE
         DspAtoms::DspAtoms DspAtoms::ReferenceFile GTest::gtest_main)
+    # Some helpers are not public.
+    target_include_directories(DspAtomsTests PRIVATE src)
     target_compile_definitions(DspAtomsTests PRIVATE
         DSPATOMS_TEST_RESOURCES="${CMAKE_CURRENT_SOURCE_DIR}/test/res")
     gtest_discover_tests(DspAtomsTests

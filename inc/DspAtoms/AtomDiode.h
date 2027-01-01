@@ -3,6 +3,7 @@
 #include "DspAtoms/DspAtom.h"
 #include "DspAtoms/LinearRamp.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -56,10 +57,11 @@ template <typename Scalar> class CAtomDiode final : public CDspAtom<Scalar> {
   private:
     /** One resistance, in the terms of the solution. */
     struct sLoad {
-        // Voltage of the saturation current across the resistance, and the log of its ratio to the
-        // voltage of the diode's exponent.
+        // Voltage of the saturation current across the resistance.
         Scalar mOffsetVolt{};
+        // Of that voltage to the one of the diode's exponent.
         Scalar mLogRatio{};
+        Scalar mRatio{};
     };
 
     /** The solution for one input, without its sign. */
@@ -73,22 +75,47 @@ template <typename Scalar> class CAtomDiode final : public CDspAtom<Scalar> {
         Scalar mSlope{};
     };
 
-    /** What anti-aliasing remembers of a channel. */
-    struct sLast {
-        Scalar mInput{};
+    /** The curve at one input. */
+    struct sPoint {
         Scalar mVoltage{};
         Scalar mIntegral{};
     };
 
-    sLoad loadAt(Scalar logRatio) const noexcept;
-    sSolution solve(Scalar magnitude, const sLoad& load) const noexcept;
-    Scalar diodeVoltage(Scalar input, const sLoad& load) const noexcept;
-    // What to remember of an input.
-    sLast pointAt(Scalar input, const sLoad& load) const noexcept;
-    // The curve between the last input and this one. Both must have the same load.
-    Scalar averageVoltage(Scalar input, const sLoad& load, sLast& last) const noexcept;
+    static constexpr std::uint32_t CHUNK_SAMPLES = 64;
+    // One more than a chunk, for the sample before it.
+    using tInputs = std::array<Scalar, CHUNK_SAMPLES + 1>;
+
+    struct sPoints {
+        tInputs mVoltages;
+        tInputs mIntegrals;
+
+        sPoint at(std::size_t index) const noexcept {
+            return {mVoltages[index], mIntegrals[index]};
+        }
+    };
+
+    /** The Wright omega function of each input, and its logarithm. */
+    struct sOmegas {
+        tInputs mValues;
+        tInputs mLogarithms;
+    };
+
+    sLoad loadAt(Scalar logRatio, Scalar ratio) const noexcept;
+    Scalar fullScaleVoltage(Scalar logRatio) const noexcept;
+    // These take a chunk, and a function that returns the load of a sample.
+    template <typename LoadOf>
+    void findOmegas(std::span<const Scalar> inputs, LoadOf loadOf, sOmegas& omegas) const noexcept;
+    template <typename LoadOf>
+    void findPoints(std::span<const Scalar> inputs, LoadOf loadOf, sPoints& points) const noexcept;
+    template <typename LoadOf> void clip(std::span<Scalar> samples, LoadOf loadOf) const noexcept;
+    sSolution solve(Scalar magnitude, const sLoad& load, Scalar omega,
+                    Scalar logOmega) const noexcept;
+    // The curve between two inputs.
+    Scalar averageVoltage(Scalar lastInput, const sPoint& last, Scalar input, const sPoint& next,
+                          const sLoad& load) const noexcept;
     void processRamp(tChannels channels, std::uint32_t start, std::uint32_t sampleCount) noexcept;
-    void processSteady(std::span<Scalar> samples, sLast* last) const noexcept;
+    // Up to one chunk. Without a last input, there is no anti-aliasing.
+    void processSteady(std::span<Scalar> samples, Scalar* lastInput) const noexcept;
 
     static constexpr Scalar DEFAULT_SAMPLE_RATE_HZ = Scalar{48000};
     Scalar mSaturationCurrentA;
@@ -100,7 +127,7 @@ template <typename Scalar> class CAtomDiode final : public CDspAtom<Scalar> {
     // Both ramps always run together.
     CLinearRamp<Scalar> mLogRatio;
     CLinearRamp<Scalar> mGain{Scalar{1}};
-    std::vector<sLast> mLast; // Empty without anti-aliasing.
+    std::vector<Scalar> mLastInputs; // Of each channel. Empty without anti-aliasing.
 };
 
 extern template class CAtomDiode<float>;
