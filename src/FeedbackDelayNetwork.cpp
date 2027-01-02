@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
@@ -20,13 +21,14 @@ template <typename Scalar> Scalar decayGain(Scalar delaySeconds, Scalar decaySec
 template <typename Scalar>
 void CFeedbackDelayNetwork<Scalar>::prepare(Scalar sampleRateHz,
                                             std::span<const std::uint32_t> delaysSamples) {
-    assert(delaysSamples.size() >= CHANNELS);
+    assert(delaysSamples.size() >= CHANNELS && std::has_single_bit(delaysSamples.size()));
     mSampleRateHz = sampleRateHz;
     mLines.resize(delaysSamples.size());
     mBlockSamples = std::min(std::ranges::min(delaysSamples), std::uint32_t{MAXIMUM_BLOCK});
     // Each channel hears half of the lines. Half of those are inverted, so that the sides differ.
     const auto outputGain =
         std::sqrt(static_cast<Scalar>(CHANNELS) / static_cast<Scalar>(mLines.size()));
+    mMixGain = Scalar{1} / std::sqrt(static_cast<Scalar>(mLines.size()));
     constexpr std::size_t INVERTED_BIT = CHANNELS;
     for (std::size_t index = 0; index < mLines.size(); ++index) {
         auto& line = mLines[index];
@@ -35,11 +37,13 @@ void CFeedbackDelayNetwork<Scalar>::prepare(Scalar sampleRateHz,
         line.mDamping.reset();
         line.mOutputGain = (index & INVERTED_BIT) != 0 ? -outputGain : outputGain;
     }
+    setDecay(mDecay);
 }
 
 template <typename Scalar>
 void CFeedbackDelayNetwork<Scalar>::setDecay(sDecayTimes<Scalar> times) noexcept {
     assert(times.mHighSeconds <= times.mLowSeconds);
+    mDecay = times;
     for (auto& line : mLines) {
         const auto delaySeconds = static_cast<Scalar>(line.mDelaySamples) / mSampleRateHz;
         line.mGain = decayGain(delaySeconds, times.mLowSeconds);
@@ -66,11 +70,29 @@ void CFeedbackDelayNetwork<Scalar>::process(std::span<Scalar* const> channels,
     }
 }
 
+// A Hadamard matrix: it keeps the energy, and every line feeds all lines alike. See Smith,
+// "Physical Audio Signal Processing", https://ccrma.stanford.edu/~jos/pasp/Hadamard_Matrix.html.
+// Its fast form takes sums and differences of pairs of lines. The gain follows when the lines are
+// written.
+template <typename Scalar>
+void CFeedbackDelayNetwork<Scalar>::mixLines(std::size_t count) noexcept {
+    for (std::size_t distance = 1; distance < mLines.size(); distance *= 2)
+        for (std::size_t group = 0; group < mLines.size(); group += 2 * distance)
+            for (std::size_t index = group; index < group + distance; ++index) {
+                auto& first = mLines[index].mSamples;
+                auto& second = mLines[index + distance].mSamples;
+                for (std::size_t sample = 0; sample < count; ++sample) {
+                    const auto difference = first[sample] - second[sample];
+                    first[sample] += second[sample];
+                    second[sample] = difference;
+                }
+            }
+}
+
 template <typename Scalar>
 void CFeedbackDelayNetwork<Scalar>::processBlock(
     const std::array<std::span<Scalar>, CHANNELS>& channels) noexcept {
     const auto count = channels[0].size();
-    tBlock sum{};
     std::array<tBlock, CHANNELS> outputs{};
     for (std::size_t index = 0; index < mLines.size(); ++index) {
         auto& line = mLines[index];
@@ -80,19 +102,15 @@ void CFeedbackDelayNetwork<Scalar>::processBlock(
         auto& output = outputs[index & (CHANNELS - 1)];
         for (std::size_t sample = 0; sample < count; ++sample) {
             samples[sample] *= line.mGain;
-            sum[sample] += samples[sample];
             output[sample] += line.mOutputGain * samples[sample];
         }
     }
-    // A Householder reflection: it keeps the energy, mixes every line into every other, and needs
-    // only one sum. See Jot and Chaigne, "Digital delay networks for designing artificial
-    // reverberators", AES preprint 3030, 1991.
-    const auto reflection = Scalar{-2} / static_cast<Scalar>(mLines.size());
+    mixLines(count);
     for (std::size_t index = 0; index < mLines.size(); ++index) {
         auto& line = mLines[index];
         const auto input = channels[index & (CHANNELS - 1)];
         for (std::size_t sample = 0; sample < count; ++sample)
-            line.mSamples[sample] += reflection * sum[sample] + input[sample];
+            line.mSamples[sample] = mMixGain * line.mSamples[sample] + input[sample];
         line.mDelay.write(std::span<const Scalar>{line.mSamples}.first(count));
     }
     for (std::size_t channel = 0; channel < CHANNELS; ++channel)

@@ -23,6 +23,8 @@ template <typename Scalar> class CRateBridge final {
     void reset() noexcept;
     // Of both resamplers, at the outer rate. Equal rates have none.
     std::uint32_t latencySamples() const noexcept;
+    // The same time at the inner rate.
+    std::uint32_t innerLatencySamples() const noexcept;
 
     // Any block length. Calls inner(channels, sampleCount) one or more times at the other rate,
     // where it replaces the samples.

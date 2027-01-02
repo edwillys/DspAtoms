@@ -21,7 +21,7 @@ template <typename Scalar> class CDelayAllpass final {
     // Allocates, unless it already had this length. The longest offset is for processMoving().
     void prepare(std::uint32_t delaySamples, std::uint32_t maximumOffsetSamples = 0);
     void reset() noexcept;
-    // Between -1 and 1. The first echo has the opposite sign of the gain.
+    // Between -1 and 1. The direct sound has this gain, and the first echo is always positive.
     void setGain(Scalar gain) noexcept;
 
     void process(std::span<Scalar> samples) noexcept;

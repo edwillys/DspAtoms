@@ -43,6 +43,10 @@ template <typename Scalar> std::uint32_t CRateBridge<Scalar>::latencySamples() c
     return mEnter.latencyInputSamples() + mLeave.latencyOutputSamples();
 }
 
+template <typename Scalar> std::uint32_t CRateBridge<Scalar>::innerLatencySamples() const noexcept {
+    return mEnter.latencyOutputSamples() + mLeave.latencyInputSamples();
+}
+
 template <typename Scalar>
 std::uint32_t CRateBridge<Scalar>::enter(const tChannels& input, std::uint32_t count) noexcept {
     const std::array<const Scalar*, CHANNELS> inputs{input[0], input[1]};

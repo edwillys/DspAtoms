@@ -21,9 +21,11 @@ template <typename Scalar> class CFeedbackDelayNetwork final {
   public:
     static constexpr std::size_t CHANNELS = 2;
 
-    // Allocates, unless it already had these delays. At least two, and best without common factors.
+    // Allocates, unless it already had these delays. Their number is a power of two, at least 2,
+    // and they are best without common factors. Keeps the decay.
     void prepare(Scalar sampleRateHz, std::span<const std::uint32_t> delaysSamples);
-    // Applies at once. It is audible as a click only if it is a large step.
+    // Also before prepare(). Applies at once. It is audible as a click only if it is a
+    // large step.
     void setDecay(sDecayTimes<Scalar> times) noexcept;
     // Replaces the samples with the reverb alone. Any block length.
     void process(std::span<Scalar* const> channels, std::uint32_t sampleCount) noexcept;
@@ -42,9 +44,12 @@ template <typename Scalar> class CFeedbackDelayNetwork final {
         tBlock mSamples{};
     };
 
+    void mixLines(std::size_t count) noexcept;
     void processBlock(const std::array<std::span<Scalar>, CHANNELS>& channels) noexcept;
 
     Scalar mSampleRateHz{};
+    sDecayTimes<Scalar> mDecay{Scalar{1}, Scalar{1}};
+    Scalar mMixGain{}; // So that mixLines() keeps the energy.
     std::vector<sLine> mLines;
     std::uint32_t mBlockSamples{}; // Not longer than the shortest delay.
 };

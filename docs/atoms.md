@@ -39,7 +39,7 @@ Every atom implements `CDspAtom<Scalar>`:
 | `DelayAllpass.h` | Allpass around a long delay | Plain, nested, or modulated, and with taps. See [Reverb](#reverb) |
 | `DampingFilter.h` | One-pole lowpass for a loop | Its gain is 1 at 0 Hz |
 | `SlowModulator.h` | Slow sine, or smooth random values | From -1 to 1 |
-| `FeedbackDelayNetwork.h` | Stereo reverb with any number of delays | See [Reverb](#reverb) |
+| `FeedbackDelayNetwork.h` | Stereo reverb with 2, 4, 8, or more delays | See [Reverb](#reverb) |
 | `Fft.h` | Complex and real FFT | Wraps [PFFFT](https://github.com/marton78/pffft). Create plans outside the audio callback |
 | `PartitionedConvolver.h` | Long FIR filters | Splits the filter into blocks, so the work per block stays small. Each block can use another filter. The latency is one block |
 | `MidSide.h` | Left/right to mid/side and back | Mid is `(L + R) / 2`, side is `(L - R) / 2` |
@@ -132,4 +132,4 @@ These blocks build loops of delays. In a loop, a block cannot be longer than the
 - **`CDelayAllpass`:** the lattice with two multipliers from [Dattorro](https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf). The nested form, with another allpass behind the delay, follows [Gardner](https://doi.org/10.1121/1.402268).
 - **`CSineModulator`:** turns a point on a circle, so it needs no sine function while it runs.
 - **`CRandomModulator`:** the values come from a seed, so a test gets the same ones each time.
-- **`CFeedbackDelayNetwork`:** every line feeds all others through a Householder reflection, which costs one sum for any number of lines. After [Jot and Chaigne](https://www.aes.org/e-lib/browse.cfm?elib=5663), each line has the gain and the lowpass that give all frequencies their decay time, whatever its delay is. Even lines belong to the left side and odd lines to the right.
+- **`CFeedbackDelayNetwork`:** every line feeds all lines alike through a [Hadamard matrix](https://ccrma.stanford.edu/~jos/pasp/Hadamard_Matrix.html), so the number of lines is a power of two. A Householder reflection would cost less, but with more than four lines each one mostly feeds itself. After [Jot and Chaigne](https://www.aes.org/e-lib/browse.cfm?elib=5663), each line has the gain and the lowpass that give all frequencies their decay time, whatever its delay is. Even lines belong to the left side and odd lines to the right.

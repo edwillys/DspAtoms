@@ -59,6 +59,7 @@ TYPED_TEST(RateBridge, ReturnsTheSignalAtEveryRatioAndBlockLength) {
             EXPECT_EQ(this->mInnerSamples, (this->COUNT * up + down - 1) / down);
             const auto latency = this->mBridge.latencySamples();
             EXPECT_EQ(latency == 0, up == down);
+            EXPECT_EQ(this->mBridge.innerLatencySamples() * down, latency * up);
             for (std::size_t channel = 0; channel < 2; ++channel)
                 for (std::size_t sample = std::size_t{2} * latency; sample < this->COUNT; ++sample)
                     ASSERT_NEAR(expected[channel][sample],

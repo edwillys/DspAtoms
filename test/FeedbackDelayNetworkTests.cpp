@@ -6,9 +6,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <gtest/gtest.h>
+#include <span>
 #include <vector>
 
 namespace {
+using NDspAtoms::sDecayTimes;
 constexpr double RATE_HZ = 8000.0;
 constexpr std::array<std::uint32_t, 8> DELAYS{241, 283, 331, 379, 431, 487, 547, 601};
 
@@ -33,7 +35,8 @@ template <typename Scalar> class FeedbackDelayNetwork : public testing::Test {
         double energy = 0.0;
         for (const auto& channel : signal)
             for (auto sample = static_cast<std::size_t>(startSeconds * RATE_HZ);
-                 sample < static_cast<std::size_t>(stopSeconds * RATE_HZ); ++sample)
+                 sample < std::min(static_cast<std::size_t>(stopSeconds * RATE_HZ), channel.size());
+                 ++sample)
                 energy += static_cast<double>(channel[sample]) * channel[sample];
         return 10.0 * std::log10(energy);
     }
@@ -46,7 +49,7 @@ TYPED_TEST_SUITE(FeedbackDelayNetwork, tScalars);
 
 TYPED_TEST(FeedbackDelayNetwork, FallsBySixtyDecibelsInTheDecayTime) {
     constexpr auto DECAY_SECONDS = 1.5;
-    for (const std::size_t lines : {std::size_t{2}, std::size_t{5}, DELAYS.size()}) {
+    for (const std::size_t lines : {std::size_t{2}, std::size_t{4}, DELAYS.size()}) {
         this->mNetwork.prepare(TypeParam{RATE_HZ}, std::span{DELAYS}.first(lines));
         this->mNetwork.setDecay({TypeParam{DECAY_SECONDS}, TypeParam{DECAY_SECONDS}});
         const auto signal = this->impulseResponse(this->mNetwork, 2.5, 512);
@@ -80,4 +83,28 @@ TYPED_TEST(FeedbackDelayNetwork, BlockLengthsDoNotChangeTheOutputAndResetClearsI
         this->mNetwork.reset();
         EXPECT_EQ(this->impulseResponse(this->mNetwork, 0.5, block), expected);
     }
+}
+
+TYPED_TEST(FeedbackDelayNetwork, EveryLineFeedsBothSidesAlike) {
+    // So close together that the sound of each round stays apart from the next.
+    constexpr std::array<std::uint32_t, 16> CLOSE{400, 403, 409, 413, 419, 421, 431, 433,
+                                                  439, 443, 449, 457, 461, 463, 467, 479};
+    this->mNetwork.prepare(TypeParam{RATE_HZ}, CLOSE);
+    this->mNetwork.setDecay({TypeParam{2}, TypeParam{2}});
+    const auto signal = this->impulseResponse(this->mNetwork, 0.2, 64);
+    constexpr auto START = 2.0 * CLOSE.front() / RATE_HZ, STOP = 2.0 * CLOSE.back() / RATE_HZ;
+    EXPECT_NEAR(this->level({signal[0], {}}, START, STOP),
+                this->level({signal[1], {}}, START, STOP), 3.0);
+}
+
+TYPED_TEST(FeedbackDelayNetwork, KeepsItsDecayForOtherDelays) {
+    const sDecayTimes<TypeParam> decay{TypeParam{1}, static_cast<TypeParam>(0.5)};
+    this->mNetwork.prepare(TypeParam{RATE_HZ}, DELAYS);
+    this->mNetwork.setDecay(decay);
+    const auto expected = this->impulseResponse(this->mNetwork, 0.5, 64);
+    NDspAtoms::CFeedbackDelayNetwork<TypeParam> other;
+    other.setDecay(decay);
+    other.prepare(TypeParam{RATE_HZ}, std::span{DELAYS}.last(4));
+    other.prepare(TypeParam{RATE_HZ}, DELAYS);
+    EXPECT_EQ(this->impulseResponse(other, 0.5, 64), expected);
 }
