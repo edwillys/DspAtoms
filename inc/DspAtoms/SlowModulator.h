@@ -10,8 +10,13 @@ template <typename Scalar> class CSineModulator final {
     // The phase is a share of the period, such as 0.25 for a cosine.
     void prepare(Scalar sampleRateHz, Scalar frequencyHz, Scalar phase) noexcept;
     void process(std::span<Scalar> values) noexcept;
+    // Also the same sine a quarter of a period ahead, for little more than the cost of one.
+    void process(std::span<Scalar> values, std::span<Scalar> valuesAhead) noexcept;
 
   private:
+    void turn() noexcept;
+    void correctSize() noexcept;
+
     // A point on the unit circle, and the turn for one sample.
     Scalar mCosine{1};
     Scalar mSine{};

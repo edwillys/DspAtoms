@@ -27,10 +27,14 @@ template <typename Scalar> class CRateBridge final {
     std::uint32_t innerLatencySamples() const noexcept;
 
     // Any block length. Calls inner(channels, sampleCount) one or more times at the other rate,
-    // where it replaces the samples.
+    // where it replaces the samples. At equal rates, these are the samples of the channels.
     template <typename Function>
     void process(std::span<Scalar* const> channels, std::uint32_t sampleCount,
                  Function&& inner) noexcept {
+        if (mRatio.mUp == mRatio.mDown) {
+            inner(channels, sampleCount);
+            return;
+        }
         const std::array innerChannels{mInner[0].data(), mInner[1].data()};
         for (std::uint32_t start = 0; start < sampleCount; start += MAX_CHUNK_SAMPLES) {
             const auto count = std::min(sampleCount - start, MAX_CHUNK_SAMPLES);

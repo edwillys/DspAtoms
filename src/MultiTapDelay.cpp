@@ -3,7 +3,6 @@
 #include "DspAtoms/RingBuffer.h"
 
 #include <algorithm>
-#include <bit>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -11,8 +10,8 @@
 
 namespace NDspAtoms {
 namespace {
-// The cubic interpolation reads up to two samples past the delay.
-constexpr std::size_t INTERPOLATION_SAMPLES = 3;
+// The cubic interpolation reads up to two samples past the delay, and one before it.
+constexpr std::size_t SAMPLES_PAST = 2, INTERPOLATION_SAMPLES = 3;
 
 /** A cubic through four samples in equal steps. The position is from the second to the third. */
 template <typename Scalar>
@@ -29,41 +28,59 @@ Scalar interpolate(Scalar first, Scalar second, Scalar third, Scalar fourth,
 } // namespace
 
 template <typename Scalar> void CMultiTapDelay<Scalar>::prepare(std::uint32_t maximumDelaySamples) {
-    mRing.resize(std::bit_ceil(maximumDelaySamples + INTERPOLATION_SAMPLES));
+    mLength = maximumDelaySamples + INTERPOLATION_SAMPLES;
+    mSamples.resize(mLength + INTERPOLATION_SAMPLES);
     reset();
 }
 
 template <typename Scalar> void CMultiTapDelay<Scalar>::reset() noexcept {
-    std::ranges::fill(mRing, Scalar{0});
+    std::ranges::fill(mSamples, Scalar{0});
     mPosition = 0;
+}
+
+template <typename Scalar> std::span<const Scalar> CMultiTapDelay<Scalar>::ring() const noexcept {
+    return std::span{mSamples}.first(mLength);
+}
+
+template <typename Scalar>
+std::size_t CMultiTapDelay<Scalar>::positionOf(std::size_t delaySamples) const noexcept {
+    return mPosition >= delaySamples ? mPosition - delaySamples
+                                     : mPosition + mLength - delaySamples;
 }
 
 template <typename Scalar>
 void CMultiTapDelay<Scalar>::read(std::uint32_t delaySamples,
                                   std::span<Scalar> output) const noexcept {
-    assert(delaySamples >= output.size() && delaySamples <= mRing.size());
-    readRing(std::span<const Scalar>{mRing}, (mPosition - delaySamples) & (mRing.size() - 1),
-             output);
+    assert(delaySamples >= output.size() && delaySamples <= mLength);
+    readRing(ring(), positionOf(delaySamples), output);
+}
+
+template <typename Scalar>
+void CMultiTapDelay<Scalar>::readAdding(std::uint32_t delaySamples, Scalar gain,
+                                        std::span<Scalar> output) const noexcept {
+    assert(delaySamples >= output.size() && delaySamples <= mLength);
+    addRing(ring(), positionOf(delaySamples), gain, output);
 }
 
 template <typename Scalar>
 void CMultiTapDelay<Scalar>::readMoving(std::span<const Scalar> delaysSamples,
                                         std::span<Scalar> output) const noexcept {
     assert(delaysSamples.size() == output.size());
-    const auto mask = mRing.size() - 1;
     for (std::size_t sample = 0; sample < output.size(); ++sample) {
         const auto delay = delaysSamples[sample];
         const auto whole = static_cast<std::uint32_t>(delay);
-        const auto position = mPosition + sample - whole;
-        output[sample] = interpolate(mRing[(position + 1) & mask], mRing[position & mask],
-                                     mRing[(position - 1) & mask], mRing[(position - 2) & mask],
-                                     delay - static_cast<Scalar>(whole));
+        // From the oldest of the four samples on, they are next to each other.
+        const auto oldest = std::span{mSamples}.subspan(positionOf(whole + SAMPLES_PAST - sample));
+        output[sample] = interpolate(oldest[INTERPOLATION_SAMPLES], oldest[SAMPLES_PAST], oldest[1],
+                                     oldest[0], delay - static_cast<Scalar>(whole));
     }
 }
 
 template <typename Scalar>
 void CMultiTapDelay<Scalar>::write(std::span<const Scalar> input) noexcept {
-    mPosition = writeRing(std::span<Scalar>{mRing}, mPosition, input);
+    mPosition = writeRing(std::span{mSamples}.first(mLength), mPosition, input);
+    std::copy_n(mSamples.begin(), INTERPOLATION_SAMPLES,
+                mSamples.begin() + static_cast<std::ptrdiff_t>(mLength));
 }
 
 template class CMultiTapDelay<float>;

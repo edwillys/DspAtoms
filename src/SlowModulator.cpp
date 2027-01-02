@@ -1,6 +1,7 @@
 #include "DspAtoms/SlowModulator.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -19,17 +20,37 @@ void CSineModulator<Scalar>::prepare(Scalar sampleRateHz, Scalar frequencyHz,
     mStepSine = std::sin(TURN * frequencyHz / sampleRateHz);
 }
 
-template <typename Scalar> void CSineModulator<Scalar>::process(std::span<Scalar> values) noexcept {
-    for (auto& value : values) {
-        value = mSine;
-        const auto cosine = mCosine * mStepCosine - mSine * mStepSine;
-        mSine = mSine * mStepCosine + mCosine * mStepSine;
-        mCosine = cosine;
-    }
+template <typename Scalar> void CSineModulator<Scalar>::turn() noexcept {
+    const auto cosine = mCosine * mStepCosine - mSine * mStepSine;
+    mSine = mSine * mStepCosine + mCosine * mStepSine;
+    mCosine = cosine;
+}
+
+template <typename Scalar> void CSineModulator<Scalar>::correctSize() noexcept {
     // One step of Newton's method keeps the point on the circle in spite of rounding.
     const auto correction = (Scalar{3} - mCosine * mCosine - mSine * mSine) / Scalar{2};
     mCosine *= correction;
     mSine *= correction;
+}
+
+template <typename Scalar> void CSineModulator<Scalar>::process(std::span<Scalar> values) noexcept {
+    for (auto& value : values) {
+        value = mSine;
+        turn();
+    }
+    correctSize();
+}
+
+template <typename Scalar>
+void CSineModulator<Scalar>::process(std::span<Scalar> values,
+                                     std::span<Scalar> valuesAhead) noexcept {
+    assert(values.size() == valuesAhead.size());
+    for (std::size_t sample = 0; sample < values.size(); ++sample) {
+        values[sample] = mSine;
+        valuesAhead[sample] = mCosine;
+        turn();
+    }
+    correctSize();
 }
 
 template <typename Scalar>

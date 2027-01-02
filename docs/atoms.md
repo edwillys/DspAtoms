@@ -130,6 +130,6 @@ These blocks build loops of delays. In a loop, a block cannot be longer than the
 
 - **`CMultiTapDelay`:** the cubic interpolation of moving taps takes away some treble, 0.03 dB at a tenth of the sample rate in the worst place between two samples. In a loop, this adds up with each round.
 - **`CDelayAllpass`:** the lattice with two multipliers from [Dattorro](https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf). The nested form, with another allpass behind the delay, follows [Gardner](https://doi.org/10.1121/1.402268).
-- **`CSineModulator`:** turns a point on a circle, so it needs no sine function while it runs.
+- **`CSineModulator`:** turns a point on a circle, so it needs no sine function while it runs. It also gives the sine a quarter of a period ahead, for a second tap.
 - **`CRandomModulator`:** the values come from a seed, so a test gets the same ones each time.
 - **`CFeedbackDelayNetwork`:** every line feeds all lines alike through a [Hadamard matrix](https://ccrma.stanford.edu/~jos/pasp/Hadamard_Matrix.html), so the number of lines is a power of two. A Householder reflection would cost less, but with more than four lines each one mostly feeds itself. After [Jot and Chaigne](https://www.aes.org/e-lib/browse.cfm?elib=5663), each line has the gain and the lowpass that give all frequencies their decay time, whatever its delay is. Even lines belong to the left side and odd lines to the right.

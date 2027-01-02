@@ -16,6 +16,8 @@ template <typename Scalar> class CLinearRamp final {
     explicit CLinearRamp(Scalar value = Scalar{}) noexcept;
     // Starts from the current value. Without samples, the value changes at once.
     void setTarget(Scalar target, std::uint32_t sampleCount) noexcept;
+    // The same, but the same target again changes nothing, also during the ramp.
+    void glideTo(Scalar target, std::uint32_t sampleCount) noexcept;
     void finish() noexcept;
     // Writes the next values. After the target, they repeat it.
     void advance(std::span<Scalar> values) noexcept;

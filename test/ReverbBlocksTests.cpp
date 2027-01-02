@@ -6,6 +6,7 @@
 #include "DspAtoms/SlowModulator.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -55,6 +56,11 @@ TYPED_TEST(ReverbBlocks, DelayReadsManyPlacesBeforeItIsWritten) {
             for (std::size_t sample = 0; sample < BLOCK; ++sample)
                 ASSERT_EQ(output[sample],
                           start + sample < delay ? TypeParam{0} : input[start + sample - delay]);
+            constexpr auto GAIN = TypeParam{-2};
+            auto sum = output;
+            line.readAdding(delay, GAIN, sum);
+            for (std::size_t sample = 0; sample < BLOCK; ++sample)
+                ASSERT_EQ(sum[sample], output[sample] + GAIN * output[sample]);
         }
         line.write(std::span<const TypeParam>{input}.subspan(start, BLOCK));
     }
@@ -164,6 +170,27 @@ TYPED_TEST(ReverbBlocks, SineModulatorKeepsItsFrequencyAndSize) {
         const auto time = static_cast<double>(sample) / RATE_HZ;
         ASSERT_NEAR(values[sample], std::sin(TURN * (FREQUENCY_HZ * time + PHASE)), DRIFT + 1e-9);
     }
+}
+
+TYPED_TEST(ReverbBlocks, SineModulatorAlsoGivesTheSineAQuarterAhead) {
+    constexpr double RATE_HZ = 8000.0, FREQUENCY_HZ = 0.8, PHASE = 0.1;
+    constexpr double DRIFT = 5000.0 * std::numeric_limits<TypeParam>::epsilon();
+    std::array<NDspAtoms::CSineModulator<TypeParam>, 2> modulators;
+    for (auto& modulator : modulators)
+        modulator.prepare(static_cast<TypeParam>(RATE_HZ), static_cast<TypeParam>(FREQUENCY_HZ),
+                          static_cast<TypeParam>(PHASE));
+    std::vector<TypeParam> values(4000), both(4000), ahead(BLOCK);
+    this->inBlocks(values, BLOCK, [&](auto block) { modulators[0].process(block); });
+    std::size_t start = 0;
+    this->inBlocks(both, BLOCK, [&](auto block) {
+        modulators[1].process(block, std::span{ahead}.first(block.size()));
+        for (std::size_t sample = 0; sample < block.size(); ++sample) {
+            const auto time = static_cast<double>(start + sample) / RATE_HZ;
+            ASSERT_NEAR(ahead[sample], std::cos(TURN * (FREQUENCY_HZ * time + PHASE)), DRIFT);
+        }
+        start += block.size();
+    });
+    EXPECT_EQ(values, both);
 }
 
 TYPED_TEST(ReverbBlocks, RandomModulatorIsSmoothAndRepeatable) {

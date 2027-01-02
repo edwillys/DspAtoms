@@ -33,6 +33,7 @@ set(library_sources
     src/PartitionedConvolver.cpp
     src/RateBridge.cpp
     src/Resampler.cpp
+    src/RingBuffer.cpp
     src/SlowModulator.cpp
     src/SpectralDynamics.cpp
     src/Utils.cpp

@@ -22,8 +22,7 @@ template <typename Scalar> void CCrossfader<Scalar>::reset() noexcept {
 }
 
 template <typename Scalar> void CCrossfader<Scalar>::setBlend(Scalar blend) noexcept {
-    if (!isSameValue(blend, mBlend.target()))
-        mBlend.setTarget(blend, samplesIn(DEFAULT_RAMP_SECONDS<Scalar>, mSampleRateHz));
+    mBlend.glideTo(blend, samplesIn(DEFAULT_RAMP_SECONDS<Scalar>, mSampleRateHz));
 }
 
 template <typename Scalar> bool CCrossfader<Scalar>::isGliding() const noexcept {
