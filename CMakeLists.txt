@@ -17,17 +17,24 @@ set(library_sources
     src/AtomOpAmpStage.cpp
     src/Crossfade.cpp
     src/Crossfader.cpp
+    src/DampingFilter.cpp
+    src/DelayAllpass.cpp
     src/DspAtom.cpp
     src/DynamicEq.cpp
     src/FastMath.cpp
+    src/FeedbackDelayNetwork.cpp
     src/Fft.cpp
     src/FractionalDelay.cpp
     src/LinearRamp.cpp
     src/MidSide.cpp
+    src/MultiTapDelay.cpp
     src/Oversampler.cpp
     src/OversamplingCascade.cpp
     src/PartitionedConvolver.cpp
+    src/RateBridge.cpp
     src/Resampler.cpp
+    src/RingBuffer.cpp
+    src/SlowModulator.cpp
     src/SpectralDynamics.cpp
     src/Utils.cpp
     src/WrightOmega.cpp
@@ -56,13 +63,16 @@ set(test_sources
     test/DynamicEqTests.cpp
     test/EqSlopeTests.cpp
     test/FastMathTests.cpp
+    test/FeedbackDelayNetworkTests.cpp
     test/FftTests.cpp
     test/FractionalDelayTests.cpp
     test/LatestValueTests.cpp
     test/MidSideTests.cpp
     test/OversamplingCascadeTests.cpp
     test/PartitionedConvolverTests.cpp
+    test/RateBridgeTests.cpp
     test/ResamplerTests.cpp
+    test/ReverbBlocksTests.cpp
     test/RingBufferTests.cpp
     test/SpectralDynamicsTests.cpp)
 

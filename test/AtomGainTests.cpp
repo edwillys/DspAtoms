@@ -57,6 +57,8 @@ TYPED_TEST(AtomGain, SameGainDoesNotRestartTheRamp) {
     this->mGain.setGain(this->TARGET);
     this->process(RAMP_SAMPLES / 2);
     this->mGain.setGain(this->TARGET);
+    EXPECT_NEAR(this->mGain.gain(), this->expectedGain(RAMP_SAMPLES / 2 - 1), TOLERANCE);
+    EXPECT_EQ(this->mGain.target(), this->TARGET);
     EXPECT_EQ(this->mGain.remainingSamples(), RAMP_SAMPLES / 2);
 }
 

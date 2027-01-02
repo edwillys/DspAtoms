@@ -17,6 +17,9 @@ template <typename Scalar> class CAtomGain final : public CDspAtom<Scalar> {
     void process(tChannels channels, std::uint32_t sampleCount) noexcept override;
     // A factor. The same gain again changes nothing.
     void setGain(Scalar gain) noexcept;
+    // The gain at this point of a glide, and at its end.
+    Scalar gain() const noexcept;
+    Scalar target() const noexcept;
     // Zero changes the gain at once. Applies from the next change.
     void setRampSeconds(Scalar seconds) noexcept;
     // Ends a glide.

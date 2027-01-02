@@ -1,31 +1,36 @@
 #pragma once
 
-#include <algorithm>
-#include <cassert>
 #include <cstddef>
 #include <span>
 
+// A block is not longer than the ring. It wraps at the end of the ring, so it is at most two runs.
 namespace NDspAtoms {
-/** Copies a block into a ring at a position, in at most two runs. Returns the next position. */
+/** Copies a block into a ring at a position. Returns the next position. */
 template <typename Scalar, typename Input>
 std::size_t writeRing(std::span<Scalar> ring, std::size_t position,
-                      std::span<const Input> block) noexcept {
-    assert(position < ring.size() && block.size() <= ring.size());
-    const auto first = std::min(block.size(), ring.size() - position);
-    std::ranges::copy(block.first(first), ring.begin() + static_cast<std::ptrdiff_t>(position));
-    std::ranges::copy(block.subspan(first), ring.begin());
-    const auto next = position + block.size();
-    return next < ring.size() ? next : next - ring.size();
-}
+                      std::span<const Input> block) noexcept;
 
-/** Copies a block out of a ring from a position, in at most two runs. */
+/** Copies a block out of a ring from a position. */
 template <typename Scalar>
-void readRing(std::span<const Scalar> ring, std::size_t position,
-              std::span<Scalar> block) noexcept {
-    assert(position < ring.size() && block.size() <= ring.size());
-    const auto first = std::min(block.size(), ring.size() - position);
-    std::ranges::copy(ring.subspan(position, first), block.begin());
-    std::ranges::copy(ring.first(block.size() - first),
-                      block.begin() + static_cast<std::ptrdiff_t>(first));
-}
+void readRing(std::span<const Scalar> ring, std::size_t position, std::span<Scalar> block) noexcept;
+
+/** Adds samples of a ring from a position, times a gain, to a block. */
+template <typename Scalar>
+void addRing(std::span<const Scalar> ring, std::size_t position, Scalar gain,
+             std::span<Scalar> block) noexcept;
+
+extern template std::size_t writeRing<float, float>(std::span<float>, std::size_t,
+                                                    std::span<const float>) noexcept;
+extern template std::size_t writeRing<double, double>(std::span<double>, std::size_t,
+                                                      std::span<const double>) noexcept;
+extern template std::size_t writeRing<double, float>(std::span<double>, std::size_t,
+                                                     std::span<const float>) noexcept;
+extern template void readRing<float>(std::span<const float>, std::size_t,
+                                     std::span<float>) noexcept;
+extern template void readRing<double>(std::span<const double>, std::size_t,
+                                      std::span<double>) noexcept;
+extern template void addRing<float>(std::span<const float>, std::size_t, float,
+                                    std::span<float>) noexcept;
+extern template void addRing<double>(std::span<const double>, std::size_t, double,
+                                     std::span<double>) noexcept;
 } // namespace NDspAtoms

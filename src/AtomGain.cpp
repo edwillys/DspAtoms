@@ -23,8 +23,15 @@ template <typename Scalar> void CAtomGain<Scalar>::setRampSeconds(Scalar seconds
 }
 
 template <typename Scalar> void CAtomGain<Scalar>::setGain(Scalar gain) noexcept {
-    if (!isSameValue(gain, mGain.target()))
-        mGain.setTarget(gain, samplesIn(mRampSeconds, mSampleRateHz));
+    mGain.glideTo(gain, samplesIn(mRampSeconds, mSampleRateHz));
+}
+
+template <typename Scalar> Scalar CAtomGain<Scalar>::gain() const noexcept {
+    return mGain.value();
+}
+
+template <typename Scalar> Scalar CAtomGain<Scalar>::target() const noexcept {
+    return mGain.target();
 }
 
 template <typename Scalar> bool CAtomGain<Scalar>::isGliding() const noexcept {

@@ -211,10 +211,8 @@ template <typename Scalar> Scalar CAtomJfet<Scalar>::sourceResistance() const no
 
 template <typename Scalar> void CAtomJfet<Scalar>::setSourceResistance(Scalar ohm) noexcept {
     assert(ohm > Scalar{0});
-    const auto target = std::log(ohm);
-    if (!isSameValue(target, mLogSourceResistance.target()))
-        mLogSourceResistance.setTarget(target,
-                                       samplesIn(DEFAULT_RAMP_SECONDS<Scalar>, mSampleRateHz));
+    mLogSourceResistance.glideTo(std::log(ohm),
+                                 samplesIn(DEFAULT_RAMP_SECONDS<Scalar>, mSampleRateHz));
 }
 
 template <typename Scalar> void CAtomJfet<Scalar>::reset() noexcept {

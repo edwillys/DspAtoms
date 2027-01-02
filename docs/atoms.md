@@ -29,11 +29,17 @@ Every atom implements `CDspAtom<Scalar>`:
 | `Oversampler.h` | Doubles and halves the sample rate | Linear-phase equiripple half-band filters. The latency equals the chosen half length: 8, 16, or 48 samples |
 | `OversamplingCascade.h` | Raises the sample rate by 1, 2, 4, or 8, and lowers it again | Flat to 20 kHz from 44.1 kHz on. Latency: 0, 48, 52, or 54 samples. Holds the oversampled block, which is changed in place |
 | `Resampler.h` | Changes the sample rate by a ratio | Factors from 1 to 4 up and down. See below |
+| `RateBridge.h` | Runs a stereo process at another sample rate | Two `CResampler`, and a few waiting samples, so that blocks keep their length. `nearestRatio()` finds the ratio |
 | `LinearRamp.h` | Moves a value to its target in equal steps | Ends exactly on the target |
 | `AtomGain.h` | Gain that glides to each new value | Any number of channels. A steady gain of 1 costs nothing |
 | `Crossfader.h` | Glides between two signals | Uses `LinearRamp.h` and `Crossfade.h` |
 | `DelayLine.h` | Delay by whole samples | The longest delay and block are set at compile time |
 | `FractionalDelay.h` | Delay between whole samples | Six-point Lagrange interpolation, 2–120 samples. Use it on oversampled audio |
+| `MultiTapDelay.h` | Long delay with any number of taps | The length is set in `prepare()`. Taps can move, with cubic interpolation. See [Reverb](#reverb) |
+| `DelayAllpass.h` | Allpass around a long delay | Plain, nested, or modulated, and with taps. See [Reverb](#reverb) |
+| `DampingFilter.h` | One-pole lowpass for a loop | Its gain is 1 at 0 Hz |
+| `SlowModulator.h` | Slow sine, or smooth random values | From -1 to 1 |
+| `FeedbackDelayNetwork.h` | Stereo reverb with 2, 4, 8, or more delays | See [Reverb](#reverb) |
 | `Fft.h` | Complex and real FFT | Wraps [PFFFT](https://github.com/marton78/pffft). Create plans outside the audio callback |
 | `PartitionedConvolver.h` | Long FIR filters | Splits the filter into blocks, so the work per block stays small. Each block can use another filter. The latency is one block |
 | `MidSide.h` | Left/right to mid/side and back | Mid is `(L + R) / 2`, side is `(L - R) / 2` |
@@ -117,3 +123,13 @@ The anti-aliasing averages the curve between two samples with its antiderivative
 - **Latency:** 72 samples at the lower of the two rates. For example, 2x delays by 72 input or 144 output samples, and 3/2 by 72 input or 108 output samples. Equal rates pass through without delay. Use `latencyInputSamples()` or `latencyOutputSamples()`; both are whole numbers.
 - **Filter:** a windowed sinc with a Kaiser window, designed in the constructor. Its length has a closed formula, so any ratio works without stored tables. Only the taps that an output sample needs are computed.
 - For 2x to 8x around a nonlinear effect, `OversamplingCascade.h` is cheaper and has less latency. With its standard filter, `Oversampler.h` has even less, but it needs a sample rate of 48 kHz or more to keep 20 kHz.
+
+## Reverb
+
+These blocks build loops of delays. In a loop, a block cannot be longer than the shortest delay, so a delay is always read first and written afterwards, and all work is done in blocks of up to 64 samples.
+
+- **`CMultiTapDelay`:** the cubic interpolation of moving taps takes away some treble, 0.03 dB at a tenth of the sample rate in the worst place between two samples. In a loop, this adds up with each round.
+- **`CDelayAllpass`:** the lattice with two multipliers from [Dattorro](https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf). The nested form, with another allpass behind the delay, follows [Gardner](https://doi.org/10.1121/1.402268).
+- **`CSineModulator`:** turns a point on a circle, so it needs no sine function while it runs. It also gives the sine a quarter of a period ahead, for a second tap.
+- **`CRandomModulator`:** the values come from a seed, so a test gets the same ones each time.
+- **`CFeedbackDelayNetwork`:** every line feeds all lines alike through a [Hadamard matrix](https://ccrma.stanford.edu/~jos/pasp/Hadamard_Matrix.html), so the number of lines is a power of two. A Householder reflection would cost less, but with more than four lines each one mostly feeds itself. After [Jot and Chaigne](https://www.aes.org/e-lib/browse.cfm?elib=5663), each line has the gain and the lowpass that give all frequencies their decay time, whatever its delay is. Even lines belong to the left side and odd lines to the right.

@@ -1,5 +1,7 @@
 #include "DspAtoms/LinearRamp.h"
 
+#include "DspAtoms/Utils.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -17,6 +19,12 @@ void CLinearRamp<Scalar>::setTarget(Scalar target, std::uint32_t sampleCount) no
         finish();
     else
         mStep = (target - mValue) / static_cast<Scalar>(sampleCount);
+}
+
+template <typename Scalar>
+void CLinearRamp<Scalar>::glideTo(Scalar target, std::uint32_t sampleCount) noexcept {
+    if (!isSameValue(target, mTarget))
+        setTarget(target, sampleCount);
 }
 
 template <typename Scalar> void CLinearRamp<Scalar>::finish() noexcept {
