@@ -110,6 +110,12 @@ template <typename Scalar> class CAtomJfet final : public CDspAtom<Scalar> {
         Scalar mDrainVolt{}; // Of the operating point.
     };
 
+    // Changes per sample in a piece of the glide.
+    struct sGlideStep {
+        sBias mBias;
+        Scalar mBypassCurrent{};
+    };
+
     // The memory of a capacitor in the trapezoidal rule.
     struct sChannel {
         sJunctions mJunctions;
@@ -128,6 +134,8 @@ template <typename Scalar> class CAtomJfet final : public CDspAtom<Scalar> {
     Scalar sourceResistance() const noexcept;
     // The source resistor together with the bypass capacitor.
     Scalar sourceOhm(Scalar resistanceOhm) const noexcept;
+    // Advances the glide by one piece, which can then be processed over several calls.
+    void startGlidePiece() noexcept;
     void processGlide(tChannels channels, std::uint32_t start, std::uint32_t sampleCount) noexcept;
     Scalar processSample(sChannel& channel, Scalar input, const sBias& bias) const noexcept;
 
@@ -137,11 +145,15 @@ template <typename Scalar> class CAtomJfet final : public CDspAtom<Scalar> {
     sJunctions mRest;
     sJfetOperatingPoint<Scalar> mOperatingPoint;
 
-    static constexpr std::uint32_t GLIDE_CHUNK_SAMPLES = 8;
+    static constexpr std::uint32_t GLIDE_PIECE_SAMPLES = 8;
     static constexpr Scalar DEFAULT_SAMPLE_RATE_HZ = Scalar{48000};
     Scalar mSampleRateHz = DEFAULT_SAMPLE_RATE_HZ;
     // By the same ratio for each step, as the gain is heard.
     CLinearRamp<Scalar> mLogSourceResistance;
+    // The pieces do not depend on the block length. The ramp, the operating point, and the
+    // terminals are already at the end of the current one.
+    sGlideStep mGlideStep;
+    std::uint32_t mPieceRemaining{};
 
     // The circuit at the current sample rate.
     sTerminals mTerminals;

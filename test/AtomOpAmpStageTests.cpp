@@ -127,6 +127,25 @@ TYPED_TEST(AtomOpAmpStage, GlideIsNeverLouderThanItsEnds) {
     EXPECT_LT(gliding, LARGEST_RATIO * peak());
 }
 
+TYPED_TEST(AtomOpAmpStage, OnlyDiodesLimitTheResistance) {
+    constexpr double RATE_HZ = 192e3;
+    constexpr std::size_t SAMPLE_COUNT = 384;
+    constexpr auto LIMIT_OHM = NDspAtoms::CAtomDiode<TypeParam>::MAX_RESISTANCE_OHM;
+    for (const auto& diodes : {std::optional<NDspAtoms::sDiodeModel>{}, std::optional{DIODES}}) {
+        const auto processAt = [&](TypeParam ohm) {
+            NDspAtoms::CAtomOpAmpStage<TypeParam> stage(LEG<TypeParam>, diodes, 1);
+            stage.prepare(static_cast<TypeParam>(RATE_HZ));
+            stage.setFeedbackResistance(ohm);
+            stage.reset();
+            auto samples = this->sine(RATE_HZ, SAMPLE_COUNT);
+            this->process(stage, samples);
+            return samples;
+        };
+        const auto isLimited = processAt(TypeParam{2} * LIMIT_OHM) == processAt(LIMIT_OHM);
+        EXPECT_EQ(isLimited, diodes.has_value());
+    }
+}
+
 TYPED_TEST(AtomOpAmpStage, BlockLengthAndChannelsDoNotChangeTheSound) {
     constexpr double RATE_HZ = 96e3;
     constexpr std::size_t SAMPLE_COUNT = 5000, SHORT_BLOCK = 37;

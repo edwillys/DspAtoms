@@ -68,9 +68,10 @@ template <typename Scalar> Scalar exponential(Scalar value) noexcept {
     const auto rounded = value * PER_LOG_OF_TWO + ROUNDING;
     const auto exponent = rounded - ROUNDING;
     const auto rest = (value - exponent * tLogOfTwo::HIGH) - exponent * tLogOfTwo::LOW;
-    const auto power =
-        (std::bit_cast<typename tFormat::tBits>(rounded) << tFormat::MANTISSA_BITS) + tFormat::ONE;
-    return polynomial(rest, TERMS) * std::bit_cast<Scalar>(power);
+    // Adds to the exponent of the polynomial. The power of two alone can be too large for a number.
+    const auto power = std::bit_cast<typename tFormat::tBits>(rounded) << tFormat::MANTISSA_BITS;
+    return std::bit_cast<Scalar>(std::bit_cast<typename tFormat::tBits>(polynomial(rest, TERMS)) +
+                                 power);
 }
 
 template <typename Scalar> Scalar logarithm(Scalar value) noexcept {

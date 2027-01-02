@@ -219,6 +219,7 @@ template <typename Scalar> void CAtomJfet<Scalar>::setSourceResistance(Scalar oh
 
 template <typename Scalar> void CAtomJfet<Scalar>::reset() noexcept {
     mLogSourceResistance.finish();
+    mPieceRemaining = 0;
     findOperatingPoint(sourceResistance());
     mTerminals.mSourceOhm = sourceOhm(sourceResistance());
     std::ranges::fill(mChannels, sChannel{.mJunctions = mRest,
@@ -274,41 +275,52 @@ Scalar CAtomJfet<Scalar>::processSample(sChannel& channel, Scalar input,
     return mLoadShare * output;
 }
 
+template <typename Scalar> void CAtomJfet<Scalar>::startGlidePiece() noexcept {
+    mPieceRemaining = std::min(mLogSourceResistance.remainingSamples(), GLIDE_PIECE_SAMPLES);
+    std::array<Scalar, GLIDE_PIECE_SAMPLES> logResistances;
+    mLogSourceResistance.advance(std::span{logResistances}.first(mPieceRemaining));
+    const auto previousSourceOhm = mTerminals.mSourceOhm;
+    const auto previous = mOperatingPoint;
+    const auto resistance = sourceResistance();
+    findOperatingPoint(resistance);
+    mTerminals.mSourceOhm = sourceOhm(resistance);
+    // The resistance and the operating point are nearly straight over such a short piece.
+    const auto share = Scalar{1} / static_cast<Scalar>(mPieceRemaining);
+    mGlideStep = {.mBias = {share * (mTerminals.mSourceOhm - previousSourceOhm),
+                            share * (mOperatingPoint.mDrainVolt - previous.mDrainVolt)},
+                  // Charges the bypass capacitor to the new operating point, which it would reach
+                  // only slowly.
+                  .mBypassCurrent = share * mBypassSiemens / Scalar{2} *
+                                    (mOperatingPoint.mSourceVolt - previous.mSourceVolt)};
+}
+
 template <typename Scalar>
 void CAtomJfet<Scalar>::processGlide(tChannels channels, std::uint32_t start,
                                      std::uint32_t sampleCount) noexcept {
-    std::array<Scalar, GLIDE_CHUNK_SAMPLES> logResistances;
-    mLogSourceResistance.advance(std::span{logResistances}.first(sampleCount));
-    // The operating point is nearly straight over such a short piece.
-    CLinearRamp<Scalar> drain(mOperatingPoint.mDrainVolt);
-    const auto previousSourceVolt = mOperatingPoint.mSourceVolt;
-    findOperatingPoint(sourceResistance());
-    // Charges the bypass capacitor to the new operating point, which it would reach only slowly.
-    const auto bypassStep = mBypassSiemens / Scalar{2} *
-                            (mOperatingPoint.mSourceVolt - previousSourceVolt) /
-                            static_cast<Scalar>(sampleCount);
-    drain.setTarget(mOperatingPoint.mDrainVolt, sampleCount);
-    std::array<Scalar, GLIDE_CHUNK_SAMPLES> drains;
-    drain.advance(std::span{drains}.first(sampleCount));
-    std::array<sBias, GLIDE_CHUNK_SAMPLES> biases;
-    for (std::uint32_t sample = 0; sample < sampleCount; ++sample)
-        biases[sample] = {sourceOhm(std::exp(logResistances[sample])), drains[sample]};
-    for (std::size_t index = 0; index < channels.size(); ++index)
-        for (std::uint32_t sample = 0; sample < sampleCount; ++sample) {
-            auto& output = channels[index][start + sample];
-            mChannels[index].mBypassCurrent += bypassStep;
-            output = processSample(mChannels[index], output, biases[sample]);
+    const auto& step = mGlideStep.mBias;
+    for (std::size_t index = 0; index < channels.size(); ++index) {
+        // Counts down to the end of the piece, so its last sample is exact.
+        auto remaining = mPieceRemaining;
+        for (auto& sample : std::span{channels[index] + start, sampleCount}) {
+            const auto distance = static_cast<Scalar>(--remaining);
+            const sBias bias{mTerminals.mSourceOhm - distance * step.mSourceOhm,
+                             mOperatingPoint.mDrainVolt - distance * step.mDrainVolt};
+            mChannels[index].mBypassCurrent += mGlideStep.mBypassCurrent;
+            sample = processSample(mChannels[index], sample, bias);
         }
-    mTerminals.mSourceOhm = biases[sampleCount - 1].mSourceOhm;
+    }
+    mPieceRemaining -= sampleCount;
 }
 
 template <typename Scalar>
 void CAtomJfet<Scalar>::process(tChannels channels, std::uint32_t sampleCount) noexcept {
     assert(channels.size() <= mChannels.size());
     std::uint32_t start = 0;
-    while (start < sampleCount && mLogSourceResistance.remainingSamples() > 0) {
-        const auto length = std::min(
-            {sampleCount - start, mLogSourceResistance.remainingSamples(), GLIDE_CHUNK_SAMPLES});
+    while (start < sampleCount &&
+           (mPieceRemaining > 0 || mLogSourceResistance.remainingSamples() > 0)) {
+        if (mPieceRemaining == 0)
+            startGlidePiece();
+        const auto length = std::min(sampleCount - start, mPieceRemaining);
         processGlide(channels, start, length);
         start += length;
     }

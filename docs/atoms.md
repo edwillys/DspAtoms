@@ -94,7 +94,7 @@ The anti-aliasing averages the curve between two samples with its antiderivative
 - Samples are volts. The op-amp is ideal, without a limit from its supply.
 - An ideal op-amp sends the current of the leg through the feedback, whatever is there. So the diodes see the same as in the diode clipper with the feedback resistor in front of it, and `CAtomDiode` solves them, with anti-aliasing. The input is then added.
 - With diodes, the stage has half a sample of delay.
-- A new feedback resistance glides in 20 ms on a logarithmic scale, for the gain and the diodes together.
+- A new feedback resistance glides in 20 ms on a logarithmic scale, for the gain and the diodes together. With diodes, it is limited to 10 MΩ, as in the diode clipper.
 - `test/AtomOpAmpStageTests.cpp` compares it with a SPICE simulation. At 1 kHz and a sample rate of 3.2 MHz, the difference is below 1 mV.
 
 ## JFET

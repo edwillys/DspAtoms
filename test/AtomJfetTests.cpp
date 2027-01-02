@@ -192,11 +192,15 @@ TYPED_TEST(AtomJfet, RecoversFromExtremeInputs) {
 TYPED_TEST(AtomJfet, BlockLengthAndChannelsDoNotChangeTheSound) {
     constexpr std::size_t SAMPLE_COUNT = 3000, SHORT_BLOCK = 37;
     constexpr double LOUD_VOLT = 3.0, QUIET_VOLT = 0.5;
+    constexpr auto OHM = TypeParam{3300};
     auto expected = this->sine(LOUD_VOLT, SAMPLE_RATE_HZ, SAMPLE_COUNT);
     std::array split{expected, this->sine(QUIET_VOLT, SAMPLE_RATE_HZ, SAMPLE_COUNT)};
-    NDspAtoms::CAtomJfet<TypeParam> whole(MODEL<TypeParam>, CIRCUIT<TypeParam>, 1);
+    NDspAtoms::CAtomJfet<TypeParam> whole(MODEL<TypeParam>, bypassedCircuit<TypeParam>(), 1);
+    whole.setSourceResistance(OHM); // The glide takes part.
     this->process(whole, expected);
-    NDspAtoms::CAtomJfet<TypeParam> jfet(MODEL<TypeParam>, CIRCUIT<TypeParam>, split.size());
+    NDspAtoms::CAtomJfet<TypeParam> jfet(MODEL<TypeParam>, bypassedCircuit<TypeParam>(),
+                                         split.size());
+    jfet.setSourceResistance(OHM);
     for (std::size_t start = 0; start < SAMPLE_COUNT; start += SHORT_BLOCK) {
         const std::array channels{split[0].data() + start, split[1].data() + start};
         jfet.process(channels,

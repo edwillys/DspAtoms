@@ -35,7 +35,8 @@ template <typename Scalar> class CAtomOpAmpStage final : public CDspAtom<Scalar>
     // Also resets.
     void prepare(Scalar sampleRateHz) noexcept override;
     void process(tChannels channels, std::uint32_t sampleCount) noexcept override;
-    // The sound glides to the new resistance, by the same ratio for each step.
+    // The sound glides to the new resistance, by the same ratio for each step. With diodes, the
+    // resistance is limited to CAtomDiode::MAX_RESISTANCE_OHM.
     void setFeedbackResistance(Scalar ohm) noexcept;
     // Empties the capacitor and ends a glide.
     void reset() noexcept;

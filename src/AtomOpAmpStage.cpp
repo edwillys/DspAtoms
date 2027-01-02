@@ -46,16 +46,18 @@ template <typename Scalar> void CAtomOpAmpStage<Scalar>::reset() noexcept {
 
 template <typename Scalar>
 void CAtomOpAmpStage<Scalar>::setFeedbackResistance(Scalar ohm) noexcept {
+    // The gain needs the same limit as the diodes.
+    const auto resistance = mDiodes ? std::min(ohm, CAtomDiode<Scalar>::MAX_RESISTANCE_OHM) : ohm;
     // Without any resistance, the gain is so small that it does not matter.
-    const auto logGain =
-        std::log(std::max(ohm, CAtomDiode<Scalar>::MIN_RESISTANCE_OHM) / mLeg.mResistanceOhm);
+    const auto logGain = std::log(std::max(resistance, CAtomDiode<Scalar>::MIN_RESISTANCE_OHM) /
+                                  mLeg.mResistanceOhm);
     if (isSameValue(logGain, mLogGain.target()))
         return;
     mLogGain.setTarget(logGain, samplesIn(DEFAULT_RAMP_SECONDS<Scalar>, mSampleRateHz));
     // An ideal op-amp sends the current of the leg through the feedback, whatever the diodes do.
     // Current times resistance in front of the resistor gives the same voltage across the diodes.
     if (mDiodes)
-        mDiodes->setSettings({.mResistanceOhm = ohm});
+        mDiodes->setSettings({.mResistanceOhm = resistance});
 }
 
 template <typename Scalar>

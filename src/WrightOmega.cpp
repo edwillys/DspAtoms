@@ -101,8 +101,8 @@ void solveChunk(std::span<Scalar> values, std::span<Scalar> logarithms) noexcept
         const auto residual = values[index] - guess - logarithms[index];
         // Divided by the usual denominators, so that nothing overflows.
         const auto share = residual / next;
-        const auto scale = Scalar{2} * (next + TWO_THIRDS * residual);
-        const auto error = share * (scale - share) / (scale - Scalar{2} * share);
+        const auto scale = next + TWO_THIRDS * residual;
+        const auto error = share * (scale - share / Scalar{2}) / (scale - share);
         values[index] = guess * (Scalar{1} + error);
         logarithms[index] += error * polynomial(error, CHANGE);
     }
