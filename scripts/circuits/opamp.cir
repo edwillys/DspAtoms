@@ -1,0 +1,19 @@
+Op-amp stage of CAtomOpAmpStage
+* The values of DIODE_1N4148 in AtomDiode.h, without its series resistance.
+.param feedback=47k
+.param emission=1.906
+.model diode D(IS=4.352n N={emission})
+
+VIN in 0 SIN(0 0.3 1000)
+* As good as ideal. With more gain, the simulation stops early.
+E1 out 0 in inverting 1e6
+R1 out inverting {feedback}
+D1 out inverting diode
+D2 inverting out diode
+R2 inverting leg 4.7k
+C1 leg 0 47n
+
+* interp writes the output at every step of 10 us, not at the steps of the solver.
+.options temp=20 tnom=20 reltol=1e-6 vntol=1e-9 abstol=1e-15 gmin=1e-15 interp
+.tran 10u 5m 0 0.2u
+.end

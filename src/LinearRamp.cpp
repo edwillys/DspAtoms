@@ -40,6 +40,10 @@ template <typename Scalar> Scalar CLinearRamp<Scalar>::value() const noexcept {
     return mValue;
 }
 
+template <typename Scalar> Scalar CLinearRamp<Scalar>::target() const noexcept {
+    return mTarget;
+}
+
 template <typename Scalar> std::uint32_t CLinearRamp<Scalar>::remainingSamples() const noexcept {
     return mRemaining;
 }

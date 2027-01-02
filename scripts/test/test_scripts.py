@@ -2,8 +2,9 @@ import measure
 import numpy as np
 import pytest
 import spice
-from diode import RESISTANCES_OHM, clip, maximum_error
-from generate_references import REFERENCE_DIRECTORY, REFERENCES, read_reference
+from diode import RESISTANCES_OHM, clip
+from generate_references import REFERENCE_DIRECTORY, REFERENCES
+from reference_file import read_reference
 from resampler import PASSBAND_EDGE, RATIOS, STOPBAND_EDGE, design_filter
 from scipy import signal
 from scipy.io import wavfile
@@ -16,6 +17,8 @@ needs_ngspice = pytest.mark.skipif(spice.find_ngspice() is None, reason="needs n
     [
         # Versions of ngspice use slightly different physical constants.
         pytest.param("Diode.csv", 5e-6, marks=needs_ngspice),
+        pytest.param("Jfet.csv", 1e-3, marks=needs_ngspice),
+        pytest.param("OpAmpStage.csv", 1e-3, marks=needs_ngspice),
         ("Resampler.csv", 1e-9),
     ],
 )
@@ -35,13 +38,21 @@ def test_failed_simulations_are_reported():
         spice.sweep("diode.cir", "resistance", [1.0], output="v(unknown)")
 
 
+@needs_ngspice
+def test_simulations_that_stop_early_are_reported(monkeypatch, tmp_path):
+    text = (spice.CIRCUIT_DIRECTORY / "opamp.cir").read_text(encoding="utf-8")
+    assert "inverting 1e6" in text
+    (tmp_path / "opamp.cir").write_text(text.replace("inverting 1e6", "inverting 1e9"))
+    monkeypatch.setattr(spice, "CIRCUIT_DIRECTORY", tmp_path)
+    with pytest.raises(RuntimeError, match="ngspice failed"):
+        spice.sweep("opamp.cir", "feedback", [47000])
+
+
 def test_diode_formula_stays_near_the_circuit():
     stored = read_reference(REFERENCE_DIRECTORY / "Diode.csv")
     voltage = stored.pop("input")
     for resistance, simulated in zip(RESISTANCES_OHM, stored.values(), strict=True):
-        difference = clip(voltage, resistance) - simulated
-        assert difference.min() > -5e-6
-        assert difference.max() < maximum_error(resistance) + 5e-6
+        np.testing.assert_allclose(clip(voltage, resistance), simulated, rtol=0, atol=4e-4)
 
 
 @pytest.mark.parametrize(("up", "down"), RATIOS)

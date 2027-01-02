@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DspAtoms/DelayLine.h"
 #include "DspAtoms/DspAtom.h"
 #include "DspAtoms/Oversampler.h"
 
@@ -125,9 +126,8 @@ template <typename Scalar> class CAtomCharacter final : public CDspAtom<Scalar> 
 
     struct sChannelState {
         std::array<sVoice, VOICE_COUNT> mVoices{};
-        std::array<Scalar, CHalfBandOversampler<Scalar>::LATENCY_4X_SAMPLES + CHUNK_SAMPLES>
-            mDryDelay{};
-        std::size_t mDryDelayWrite{};
+        CDelayLine<Scalar, CHalfBandOversampler<Scalar>::LATENCY_4X_SAMPLES, CHUNK_SAMPLES>
+            mDryDelay;
     };
 
     void startModeFade() noexcept;

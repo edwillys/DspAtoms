@@ -21,11 +21,18 @@ Every atom implements `CDspAtom<Scalar>`:
 | `filter/AtomAnalogPhaseEq.h` | The same bands with nearly analog phase | See [Phase modes](filters.md#phase-modes) |
 | `DynamicEq.h` | Level detector and gain for one dynamic band | See below |
 | `AtomCharacter.h` | Saturation: clean, subtle, or warm | Adds shaped harmonics to the clean signal. See below. 1x, 2x, or 4x oversampling and first-order antiderivative anti-aliasing. Adds 0, 16, or 24 samples in every mode, so changing the mode does not change the latency |
-| `AtomDiode.h` | Diode clipper | A resistor and two diodes. No latency, no memory, any number of channels. No anti-aliasing, so run it on oversampled audio. See below |
+| `AtomDiode.h` | Diode clipper | A resistor and two diodes. Any number of channels without latency, or a set number with anti-aliasing. Run it on oversampled audio. See below |
+| `AtomJfet.h` | JFET amplifier | A common-source stage with its capacitors. No latency. The channel count is set at construction. No anti-aliasing, so run it on oversampled audio. See below |
+| `AtomOpAmpStage.h` | Op-amp gain stage | Linear, or a soft clipper with diodes in the feedback. The channel count is set at construction. Run it on oversampled audio. See below |
+| `AtomNoiseGate.h` | Noise gate | A downward expander for any number of linked channels. No latency. See below |
 | `SpectralDynamics.h` | Dynamic EQ for each frequency bin | Works on spectra from the caller and returns a gain per bin and band. Each band can hear its own channels. The band count is set at construction |
 | `Oversampler.h` | Doubles and halves the sample rate | Linear-phase equiripple half-band filters. The latency equals the chosen half length: 8, 16, or 48 samples |
+| `OversamplingCascade.h` | Raises the sample rate by 1, 2, 4, or 8, and lowers it again | Flat to 20 kHz from 44.1 kHz on. Latency: 0, 48, 52, or 54 samples. Holds the oversampled block, which is changed in place |
 | `Resampler.h` | Changes the sample rate by a ratio | Factors from 1 to 4 up and down. See below |
 | `LinearRamp.h` | Moves a value to its target in equal steps | Ends exactly on the target |
+| `AtomGain.h` | Gain that glides to each new value | Any number of channels. A steady gain of 1 costs nothing |
+| `Crossfader.h` | Glides between two signals | Uses `LinearRamp.h` and `Crossfade.h` |
+| `DelayLine.h` | Delay by whole samples | The longest delay and block are set at compile time |
 | `FractionalDelay.h` | Delay between whole samples | Six-point Lagrange interpolation, 2–120 samples. Use it on oversampled audio |
 | `Fft.h` | Complex and real FFT | Wraps [PFFFT](https://github.com/marton78/pffft). Create plans outside the audio callback |
 | `PartitionedConvolver.h` | Long FIR filters | Splits the filter into blocks, so the work per block stays small. Each block can use another filter. The latency is one block |
@@ -44,6 +51,16 @@ Every atom implements `CDspAtom<Scalar>`:
 The threshold can also be relative to the loudest recent level. That level rises at once and then fades slowly.
 
 The curve and the position of the smoothing follow [Giannoulis, Massberg, and Reiss](https://web.archive.org/web/20210817215022/https://www.eecs.qmul.ac.uk/~josh/documents/2012/GiannoulisMassbergReiss-dynamicrangecompression-JAES2012.pdf).
+
+## Noise gate
+
+`CAtomNoiseGate` lowers a signal the further its level is below a threshold:
+
+1. **Level:** the peak of the loudest channel, with an attack and a release. It waits for the hold time before it falls, so the gate does not follow the wave of a low note.
+2. **Gain:** below the threshold, each decibel less at the input gives as many decibels less at the output as the ratio.
+
+- The threshold is an amplitude and glides to new values in 20 ms. The ratio and the times are set at construction.
+- A threshold of zero turns the gate off. It then does nothing at all, and opens before it takes over again, so switching it on does not click.
 
 ## Character
 
@@ -65,8 +82,31 @@ The anti-aliasing averages the curve between two samples with its antiderivative
 - Normalization scales the output so that an input of 1 gives 1.
 - New settings ramp in 20 ms by default. The resistance ramps on a logarithmic scale.
 - That series resistance counts as part of the resistor, so the output does not include the voltage across it.
-- The formula uses only the conducting diode and leaves out the small current through the other one. This matters only for quiet signals at high resistance: they are 0.1 dB too loud at 100 kΩ, 0.7 dB at 1 MΩ, and 3.4 dB at 10 MΩ. `scripts/diode.py` compares it with a SPICE simulation.
+- The formula solves the circuit with the conducting diode and then adds the other one with one step of Newton's method. `scripts/diode.py` compares it with a SPICE simulation. The difference is below 0.4 mV at 10 MΩ, and below 0.01 mV up to 1 MΩ.
 - The solution uses the Wright omega function, computed as in [Lawrence, Corless, and Jeffrey](https://doi.org/10.1145/2168773.2168779).
+- It has no branches and no calls of the standard library, so the compiler solves several samples at once, on any processor. Its exponential function and logarithm are in `src/FastMath.cpp`. This takes less than half the time.
+- Anti-aliasing averages the curve between two samples with its antiderivative, as in [Parker, Zavalishin, and Le Bivic](https://dafx.de/paper-archive/2016/dafxpapers/20-DAFx-16_paper_41-PN.pdf). A 5 kHz sine with 60 dB of gain has aliases 25 dB lower with it at 192 kHz. It adds half a sample of delay, and takes 0.5 dB away at a tenth of the sample rate.
+
+## Op-amp stage
+
+`CAtomOpAmpStage` models a non-inverting amplifier: a resistor in the feedback, and a resistor in series with a capacitor from the inverting input to ground. The capacitor keeps the gain of low frequencies at 1. Two diodes across the feedback resistor are optional.
+
+- Samples are volts. The op-amp is ideal, without a limit from its supply.
+- An ideal op-amp sends the current of the leg through the feedback, whatever is there. So the diodes see the same as in the diode clipper with the feedback resistor in front of it, and `CAtomDiode` solves them, with anti-aliasing. The input is then added.
+- With diodes, the stage has half a sample of delay.
+- A new feedback resistance glides in 20 ms on a logarithmic scale, for the gain and the diodes together. With diodes, it is limited to 10 MΩ, as in the diode clipper.
+- `test/AtomOpAmpStageTests.cpp` compares it with a SPICE simulation. At 1 kHz and a sample rate of 3.2 MHz, the difference is below 1 mV.
+
+## JFET
+
+`CAtomJfet` models a common-source amplifier: the input goes through a resistor and a capacitor to the gate, which has a resistor to ground. The source has a resistor, optionally with a bypass capacitor. The drain has a resistor to the supply, and a capacitor in front of the load. The output is the voltage at the load.
+
+- Samples are volts. The stage inverts the signal.
+- The transistor follows Shichman and Hodges, as the level 1 JFET of SPICE does: cutoff, triode region, and saturation, with channel-length modulation. Two diodes conduct when the gate is above the source or the drain. The capacitances and resistances inside the transistor are left out.
+- `prepare()` starts at the operating point, so there is no thump. `operatingPoint()` tells whether the transistor is in saturation there. A stage at rest in the triode region has little gain.
+- `setSourceResistance()` is the gain control. It glides in 20 ms on a logarithmic scale. The output leaves out the slow shift of the operating point, and the bypass capacitor is charged along with it, so there is no thump.
+- The capacitors use the trapezoidal rule. The two junction voltages come from Newton's method, starting at the last sample, with the step limit of SPICE. The number of steps is bounded.
+- `test/AtomJfetTests.cpp` compares it with a SPICE simulation, from a quiet signal to one that cuts the channel off and makes the gate conduct. At 1 kHz and a sample rate of 400 kHz, the difference is below 1 mV.
 
 ## Resampler
 
@@ -76,4 +116,4 @@ The anti-aliasing averages the curve between two samples with its antiderivative
 - **Response:** flat within 0.001 dB up to 0.4535 of the lower sample rate, which is 20 kHz at 44.1 kHz. Images and aliases are at least 100 dB down.
 - **Latency:** 72 samples at the lower of the two rates. For example, 2x delays by 72 input or 144 output samples, and 3/2 by 72 input or 108 output samples. Equal rates pass through without delay. Use `latencyInputSamples()` or `latencyOutputSamples()`; both are whole numbers.
 - **Filter:** a windowed sinc with a Kaiser window, designed in the constructor. Its length has a closed formula, so any ratio works without stored tables. Only the taps that an output sample needs are computed.
-- For 2x and 4x around a nonlinear effect, `Oversampler.h` is cheaper and has less latency.
+- For 2x to 8x around a nonlinear effect, `OversamplingCascade.h` is cheaper and has less latency. With its standard filter, `Oversampler.h` has even less, but it needs a sample rate of 48 kHz or more to keep 20 kHz.

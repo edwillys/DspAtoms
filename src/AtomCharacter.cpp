@@ -1,5 +1,4 @@
 #include "DspAtoms/AtomCharacter.h"
-#include "DspAtoms/RingBuffer.h"
 
 #include <algorithm>
 #include <array>
@@ -270,12 +269,7 @@ void CAtomCharacter<Scalar>::processVoice(const sSignal& signal, eCharacterMode 
 template <typename Scalar>
 void CAtomCharacter<Scalar>::delayDry(std::span<const Scalar> input, std::span<Scalar> dry,
                                       sChannelState& state) const noexcept {
-    const std::span<Scalar> ring{state.mDryDelay};
-    const auto delay = latencySamples();
-    const auto start = state.mDryDelayWrite;
-    state.mDryDelayWrite = writeRing(ring, start, input);
-    readRing(std::span<const Scalar>{ring},
-             start >= delay ? start - delay : start + ring.size() - delay, dry);
+    state.mDryDelay.process(input, dry, latencySamples());
 }
 
 template <typename Scalar>
