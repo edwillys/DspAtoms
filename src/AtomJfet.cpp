@@ -220,6 +220,8 @@ template <typename Scalar> void CAtomJfet<Scalar>::setSourceResistance(Scalar oh
 template <typename Scalar> void CAtomJfet<Scalar>::reset() noexcept {
     mLogSourceResistance.finish();
     mPieceRemaining = 0;
+    // Always from the same guess, because the search leaves a small error that depends on it.
+    mRest = {Scalar{0}, -mCircuit.mSupplyVolt};
     findOperatingPoint(sourceResistance());
     mTerminals.mSourceOhm = sourceOhm(sourceResistance());
     std::ranges::fill(mChannels, sChannel{.mJunctions = mRest,

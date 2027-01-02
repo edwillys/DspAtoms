@@ -209,3 +209,22 @@ TYPED_TEST(AtomJfet, BlockLengthAndChannelsDoNotChangeTheSound) {
     EXPECT_EQ(split[0], expected);
     EXPECT_NE(split[1], expected);
 }
+
+TYPED_TEST(AtomJfet, StartsTheSameHoweverOftenItIsPrepared) {
+    constexpr std::size_t SAMPLE_COUNT = 500;
+    NDspAtoms::CAtomJfet<TypeParam> once(MODEL<TypeParam>, CIRCUIT<TypeParam>, 1);
+    auto again = once;
+    const auto expected = [&] {
+        auto samples = this->sine(DEFAULT_AMPLITUDE_VOLT, SAMPLE_RATE_HZ, SAMPLE_COUNT);
+        once.prepare(static_cast<TypeParam>(SAMPLE_RATE_HZ));
+        this->process(once, samples);
+        return samples;
+    }();
+    for (const double otherRateHz : {SAMPLE_RATE_HZ, 2.0 * SAMPLE_RATE_HZ}) {
+        again.prepare(static_cast<TypeParam>(otherRateHz));
+        again.prepare(static_cast<TypeParam>(SAMPLE_RATE_HZ));
+        auto samples = this->sine(DEFAULT_AMPLITUDE_VOLT, SAMPLE_RATE_HZ, SAMPLE_COUNT);
+        this->process(again, samples);
+        EXPECT_EQ(samples, expected) << otherRateHz;
+    }
+}
